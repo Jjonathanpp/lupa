@@ -9,10 +9,10 @@ Copiloto local de revisión de código, construido en Rust, pensado para uso dia
 
 ## Estado actual
 
-Código Rust y repo Git locales creados el 2026-11-29. El Radar determinista del hito 1 ya construye una ficha con evidencia a partir de un repo local y la guarda en caché por huella; la TUI aún no está implementada.
+Código Rust y repo Git locales creados el 2026-11-29. El Radar determinista del hito 1 ya construye una ficha con evidencia a partir de un repo local, la guarda en caché por huella y abre un panel por líneas con el menú [1][2][3][q][r]. La TUI con ratatui no está implementada; las opciones [1][2][3] solo avisan de su hito.
 El blueprint técnico fue generado por el agente `planner` de ECC y está volcado en `docs/plan.md`.
 
-Estado verificado: `cargo test --all-targets` en verde (41 tests), `cargo fmt --all` aplicado y `cargo clippy --all-targets -- -D warnings` en verde. El binario git se resuelve a ruta absoluta, los secretos se redactan antes de publicarse y las citas inválidas se descartan y la ficha cacheada se valida antes de reutilizarse. La cobertura numérica no está medida porque `cargo llvm-cov` no está instalado. Los commits son locales; todavía no hay push a `origin/main`.
+Estado verificado: `cargo test --all-targets` en verde (48 tests), `cargo fmt --all --check` aplicado y `cargo clippy --all-targets -- -D warnings` en verde. El binario git se resuelve a ruta absoluta, los secretos se redactan antes de publicarse y las citas inválidas se descartan y la ficha cacheada se valida antes de reutilizarse. La cobertura numérica no está medida porque `cargo llvm-cov` no está instalado. Los commits son locales; todavía no hay push a `origin/main`.
 
 ## Mapa de notas
 
