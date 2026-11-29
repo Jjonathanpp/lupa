@@ -7,9 +7,13 @@ use std::sync::OnceLock;
 // Cada patron lleva su reemplazo: Bearer no tiene grupos de keyword, asi que
 // reutilizar la plantilla compartida volveria a emitir el secreto.
 const PATTERNS: &[(&str, &str)] = &[
-    (r"(?i)\bbearer\s+(\S+)", "[REDACTED]"),
+    (r#"(?i)\bbearer\s+("[^"]*"|'[^']*'|\S+)"#, "[REDACTED]"),
     (
-        r#"(?i)(secret[_-]?access[_-]?key|client[_-]?secret|private[_-]?key|api[_-]?key|password|passwd|pwd|token|secret|access[_-]?key)(\s*[:=]\s*|\s+)("[^"]*"|'[^']*'|\S+)"#,
+        r#"(?i)(secret[_-]?access[_-]?key|client[_-]?secret|private[_-]?key|api[_-]?key|password|passwd|pwd|token|secret|access[_-]?key)(\s*[:=]\s*)("[^"]*"|'[^']*'|\S+)"#,
+        "$1$2[REDACTED]",
+    ),
+    (
+        r#"(?i)(--?[a-z0-9_-]*(?:key|token|password|secret|passwd|pwd)[a-z0-9_-]*)(\s*[:=]\s*|\s+)("[^"]*"|'[^']*'|\S+)"#,
         "$1$2[REDACTED]",
     ),
 ];
