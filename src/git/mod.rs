@@ -105,3 +105,15 @@ impl GitProvider {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn git_binary_rejects_relative_traversal() {
+        std::env::set_var("LUPA_GIT_BIN", "../git");
+        assert!(resolve_binary().is_err());
+        std::env::remove_var("LUPA_GIT_BIN");
+    }
+}
