@@ -17,7 +17,7 @@ pub fn build_card(repo: &Path, git: &GitProvider) -> Result<RadarCard> {
         .format(&Rfc3339)
         .map_err(|error| LupaError::InvalidConfig(error.to_string()))?;
     Ok(RadarCard {
-        repo_id: normalize(repo),
+        repo_id: normalize(repo)?,
         fingerprint,
         generated_at,
         from_cache: false,
@@ -27,9 +27,11 @@ pub fn build_card(repo: &Path, git: &GitProvider) -> Result<RadarCard> {
 
 /// La spec pide la ruta canonica normalizada con /, sin el prefijo de Windows
 /// y sin .. ni barras finales.
-fn normalize(repo: &Path) -> String {
-    let canonical = repo.canonicalize().unwrap_or_else(|_| repo.to_path_buf());
-    normalize_text(&canonical.to_string_lossy())
+fn normalize(repo: &Path) -> Result<String> {
+    let canonical = repo
+        .canonicalize()
+        .map_err(|_| LupaError::InvalidRepo("no se pudo resolver el repo".to_string()))?;
+    Ok(normalize_text(&canonical.to_string_lossy()))
 }
 
 pub(crate) fn normalize_text(text: &str) -> String {

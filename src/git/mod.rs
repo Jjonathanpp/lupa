@@ -41,6 +41,7 @@ fn resolve_from_path(name: &str) -> Result<String> {
     if cfg!(windows) {
         names.extend([
             format!("{name}.exe"),
+            format!("{name}.com"),
             format!("{name}.cmd"),
             format!("{name}.bat"),
         ]);

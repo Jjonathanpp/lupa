@@ -40,7 +40,6 @@ fn empty_git_binary_config_is_rejected() {
     assert!(matches!(result, Err(LupaError::InvalidConfig(_))));
 }
 
-
 #[test]
 fn git_binary_is_resolved_from_com_extension_in_path() {
     let _lock = env_lock();
