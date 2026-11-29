@@ -8,3 +8,4 @@ pub mod git;
 pub mod panel;
 pub mod radar;
 pub mod redaction;
+pub mod repo;

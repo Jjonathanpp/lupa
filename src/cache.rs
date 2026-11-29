@@ -3,7 +3,7 @@ use crate::errors::{LupaError, Result};
 use crate::evidence::hex;
 use crate::fingerprint::compute_fingerprint;
 use crate::git::GitProvider;
-use crate::radar::repo_id;
+use crate::repo::repo_id;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
