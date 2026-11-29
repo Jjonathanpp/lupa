@@ -13,3 +13,7 @@ thiserror = "2"
 sha2 = "0.10"
 time = { version = "0.3", features = ["formatting"] }
 regex = "1"
+
+[[test]]
+name = "radar_deterministic"
+path = "tests/integration/radar_deterministic.rs"
