@@ -46,7 +46,13 @@ pub(crate) fn normalize_text(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_text;
+    use super::{normalize, normalize_text};
+    use std::path::Path;
+
+    #[test]
+    fn normalize_rejects_paths_that_cannot_be_canonicalized() {
+        assert!(normalize(Path::new("no-existe-lupa")).is_err());
+    }
 
     #[test]
     fn normalize_text_handles_unc_and_trailing_slash() {

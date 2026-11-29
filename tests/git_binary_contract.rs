@@ -39,3 +39,28 @@ fn empty_git_binary_config_is_rejected() {
     std::env::remove_var("LUPA_GIT_BIN");
     assert!(matches!(result, Err(LupaError::InvalidConfig(_))));
 }
+
+
+#[test]
+fn git_binary_is_resolved_from_com_extension_in_path() {
+    let _lock = env_lock();
+    let dir = TempRepo::new();
+    let com = dir.path.join("git.com");
+    std::fs::write(&com, b"").unwrap();
+
+    let previous_path = std::env::var_os("PATH");
+    std::env::set_var("PATH", &dir.path);
+    std::env::set_var("LUPA_GIT_BIN", "git");
+    let result = lupa::git::resolve_binary();
+    std::env::remove_var("LUPA_GIT_BIN");
+    match previous_path {
+        Some(value) => std::env::set_var("PATH", value),
+        None => std::env::remove_var("PATH"),
+    }
+
+    let resolved = result.expect("debe encontrar git.com en PATH");
+    assert_eq!(
+        PathBuf::from(&resolved).canonicalize().unwrap(),
+        com.canonicalize().unwrap()
+    );
+}
