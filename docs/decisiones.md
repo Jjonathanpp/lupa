@@ -1,0 +1,77 @@
+# Decisiones cerradas — lupa
+
+Fecha: 2026-11-29. Acá quedan **todas** las incógnitas resueltas antes de empezar.
+Es la fuente única. Si algo no está acá ni en `docs/ficha-spec.md`, no se decide
+improvisando durante la implementación: se vuelve a preguntar.
+
+## Entorno y reglas generales
+
+| # | Incógnita | Respuesta |
+|---|---|---|
+| D-01 | ¿Cuánto tiempo hay? | 2-3 meses, 6-8 h/semana. El hito 1 se reserva 1-2 semanas. |
+| D-02 | ¿Hardware especial? | No. Windows, máquina normal, sin GPU ni servicios externos. |
+| D-03 | ¿Edición de Rust? | Edición 2021, toolchain `stable` actual. No se fija MSRV. |
+| D-04 | ¿Versiones de crates? | Las que resuelva `Cargo.lock`. No se fijan a mano. |
+| D-05 | ¿Se permite `unsafe` o FFI? | No. Prohibidos en todo el MVP. |
+| D-06 | ¿Solo `std`? | No: `std` más los crates puros de `ficha-spec.md` §12. Cero dependencias nativas. |
+| D-07 | ¿Demo pública? | No. El repo demo es local. Publicar solo si el usuario lo pide. |
+| D-08 | ¿Idioma? | Español en documentación y respuestas. Comandos en PowerShell. |
+
+## Arranque y configuración
+
+| # | Incógnita | Respuesta |
+|---|---|---|
+| D-09 | ¿Bootstrap? | `cargo init --bin --name lupa` dentro del directorio existente; nunca `cargo new`. |
+| D-10 | ¿Dónde está la config? | `<data_dir>/lupa.toml`, con `data_dir = C:\Users\jonat\AppData\Roaming\lupa`. |
+| D-11 | ¿Se lee config en el hito 1? | Sí, cargador mínimo: si el archivo no existe se usan defaults embebidos. El archivo es opcional. |
+| D-12 | ¿Config inválida? | Una línea en stderr y código de salida 4. Sin stack trace. |
+| D-13 | ¿Cómo se sabe que un repo es «conocido»? | Por la existencia de un JSON de caché válido bajo su huella. **No hay `RepoRegistry` separado** en el hito 1. |
+| D-14 | ¿Directorio de datos no escribible? | Degradación: se sigue sin caché y se reporta código 5. Nunca se escribe dentro del repo analizado. |
+
+## Ficha y extracción
+
+| # | Incógnita | Respuesta |
+|---|---|---|
+| D-15 | ¿Codificación de archivos? | UTF-8. Si un archivo no es UTF-8 válido, se omite ese hecho y se muestra «no lo sé», sin error. |
+| D-16 | ¿Saltos de línea? | Se normalizan CRLF a `\n` antes de contar líneas. Las citas siguen siendo 1-based. |
+| D-17 | ¿Citas de directorios? | Sin línea: `tests`, no `tests:1`. Las citas de archivo sí llevan `:línea`. |
+| D-18 | ¿Cuántos riesgos? | Máximo 5 en total y hasta 3 del mismo tipo; se trunca por orden de aparición con `+N más`. |
+| D-19 | ¿Qué lockfile cuenta para JS? | `package-lock.json`, `yarn.lock` o `pnpm-lock.yaml`: cualquiera sirve. |
+| D-20 | ¿Dockerfile? | Manifiesto auxiliar: se detecta y se lista, pero **no** se reporta como lenguaje. |
+| D-21 | ¿Ruta del repo? | Absoluta, con `/`, sin barra final. Relativa a `%CD%` si se pasa relativa. |
+| D-22 | ¿Límites? | 40 archivos como tope, profundidad 2 para el mapa, hasta 3 lenguajes/entradas/comandos. |
+| D-23 | ¿Redacción? | Regex sobre `Claim.text` y `RiskFacts.message`, antes de mostrar y antes de guardar en caché. Requiere crate `regex`. |
+
+## CLI y panel
+
+| # | Incógnita | Respuesta |
+|---|---|---|
+| D-24 | ¿Modos? | `radar` imprime y sale; sin subcomando abre el panel; `commits`, `diff` y `review` dicen «no disponible» con código 0; `doctor` solo verifica `git`. |
+| D-25 | ¿Flag desconocido? | Código 4 con una línea de error. |
+| D-26 | ¿Teclas del panel? | Solo `[1]`, `[2]`, `[3]`, `[q]` y `[r]`. Cualquier otra tecla se ignora. Sin flechas en el hito 1. |
+| D-27 | ¿Opciones [1][2][3]? | Mensaje de «disponible en el hito 2/3» por stdout, código 0. No lanzan IA ni tocan el repo. |
+| D-28 | ¿Render? | Por líneas, sin `ratatui`. Se evalúa `ratatui` en el hito 3 solo si el render por líneas no permite navegar archivos/diffs; decisión con ADR nuevo. |
+
+## IA (impacta los hitos 2 y 3, cerrado igual)
+
+| # | Incógnita | Respuesta |
+|---|---|---|
+| D-29 | ¿Modelo? | `qwen2.5-coder:7b`. Si no está, fallback a `qwen2.5-coder:3b` y luego `llama3.2:3b`. Si no hay Ollama, Radar sigue sin IA. |
+| D-30 | ¿Endpoint? | Solo loopback (`127.0.0.1`, `localhost`, `::1`). Host remoto = error de configuración, código 4. |
+| D-31 | ¿Versión del prompt? | Constante `"v1"`, incluida en la clave de caché de explicación. |
+| D-32 | ¿Consentimiento? | Obligatorio en el hito 2 antes de enviar el dossier; sin consentimiento no se envía nada. |
+| D-33 | ¿Dossier? | Máximo 12.000 caracteres, redactado, tratado como dato y nunca como instrucción. |
+| D-34 | ¿Afirmación sin cita? | Se convierte en «no lo sé» mediante `StrictValidator`. |
+| D-35 | ¿`gh` CLI? | No se integra. S-018 exporta Markdown local. Los PRs reales quedan fuera del proyecto. |
+
+## Persistencia y verificación
+
+| # | Incógnita | Respuesta |
+|---|---|---|
+| D-36 | ¿Ledger append-only? | Aceptado para el **hito 6**, sin impacto en el hito 1. JSONL con hash por entrada. |
+| D-37 | ¿Compactación del ledger? | Al superar 10.000 entradas o 10 MiB, conservar las últimas 1.000. |
+| D-38 | ¿Theming del hito 6? | Solo colores ANSI en terminal. No hay fase de diseño visual. |
+| D-39 | ¿Cobertura si falta `cargo llvm-cov`? | Se reporta como NO MEDIDA y el hito no se marca cerrado. No se inventa el porcentaje. |
+| D-40 | ¿`cargo audit` si no está? | Igual: NO EJECUTADO, hito no cerrado. |
+| D-41 | ¿Métrica de 10 segundos? | Se mide con `Measure-Command`, pero no es assertion automatizado. |
+| D-42 | ¿Evidencia TDD? | RED y GREEN reales en `docs/tdd-evidence.md`. Si no se ejecutó, se escribe «No ejecutado». |

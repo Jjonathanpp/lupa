@@ -1,0 +1,261 @@
+# Especificación ejecutable de la ficha — lupa
+
+Las decisiones generales están en `docs/decisiones.md`.
+
+Este archivo convierte las frases de `docs/mvp.md` en assertions. Si algo no está acá,
+quien implemente tiene que inventarlo y el test deja de probar un acuerdo.
+
+## 1. Schema de la ficha
+
+```rust
+pub struct RadarCard {
+    pub repo_id: String,        // ruta canónica del repo, normalizada con /
+    pub fingerprint: String,    // sha256 hex, 64 caracteres en minúscula
+    pub generated_at: String,   // RFC3339 UTC, p.ej. 2026-11-29T12:00:00Z
+    pub from_cache: bool,       // true solo si se leyó de disco
+    pub facts: RepoFacts,
+}
+
+pub struct RepoFacts {
+    pub languages: Vec<Claim>,
+    pub manifests: Vec<ManifestInfo>,
+    pub license: Option<Claim>,
+    pub entry_points: Vec<Claim>,
+    pub start_commands: Vec<Claim>,
+    pub git: GitFacts,
+    pub tests_detected: Vec<Claim>,
+    pub ci_detected: Vec<Claim>,
+    pub risks: Vec<RiskFacts>,
+    pub folder_map: Vec<FolderNode>,
+    pub key_files: Vec<Claim>,
+}
+
+pub struct Claim { pub text: String, pub evidence: Vec<EvidenceRef> }
+pub struct EvidenceRef { pub path: String, pub line: Option<u32> }
+pub struct ManifestInfo { pub path: String, pub kind: String, pub line: u32 }
+pub struct FolderNode { pub path: String, pub note: String }
+
+pub enum RiskKind { Todo, LargeFile, MissingLockfile }
+pub enum Severity { Info, Warn }
+pub struct RiskFacts {
+    pub kind: RiskKind,
+    pub message: String,
+    pub severity: Severity,
+    pub evidence: Vec<EvidenceRef>,
+}
+
+pub struct GitFacts {
+    pub branch: String,
+    pub head: String,              // 7 caracteres
+    pub head_full: String,
+    pub last_commit_subject: String,
+    pub commit_count: u32,
+    pub dirty: bool,
+}
+```
+
+### Obligatoriedad y orden de salida
+
+- Obligatorios: `repo_id`, `fingerprint`, `generated_at`, `from_cache`, `facts.git`.
+- Opcionales (pueden estar vacíos): `license`, `entry_points`, `start_commands`.
+  Si están vacíos, el render escribe «no lo sé»; nunca inventa un valor.
+- Orden fijo de render: lenguajes, licencia, entrada, arranque, git, tests, CI,
+  riesgos, carpetas, archivos clave.
+- Toda `Claim` debe tener al menos un `EvidenceRef`. Sin evidencia, se descarta.
+
+## 2. Formato de cita
+
+- `path` es relativo al repo, usando `/`, sin `./` ni `..`.
+- `line` es 1-based. Se renderiza como `archivo:línea`; sin línea, `archivo`.
+- Ejemplo: `README.md:6`, `src/main.rs:1`, `Cargo.toml:4`.
+- Cita inválida (ruta fuera del repo, symlink que escapa, línea inexistente): descartar la `Claim`.
+- Para directorios, `line = None` y se renderiza solo la ruta: `tests`, no `tests:1`.
+
+## 3. Manifiesto a lenguaje
+
+| Manifiesto | Lenguaje reportado | Precedencia |
+|---|---|---|
+| `Cargo.toml` | Rust | 10 |
+| `package.json` | TypeScript si hay `tsconfig.json` o dependencia `typescript`; si no, JavaScript | 20 |
+| `pyproject.toml`, `setup.py`, `requirements.txt` | Python | 30 |
+| `go.mod` | Go | 40 |
+| `pom.xml`, `build.gradle`, `build.gradle.kts` | Java o Kotlin según el archivo | 50 |
+| `CMakeLists.txt`, `Makefile` | C/C++ solo si no hay otro manifiesto | 90 |
+| `Dockerfile` | no cuenta como lenguaje; manifiesto auxiliar | — |
+
+Regla: ordenar por precedencia ascendente y tomar hasta 3. Si hay dos manifiestos
+con la misma precedencia, orden alfabético por ruta. La cita es `manifiesto:línea_del_nombre`.
+
+## 4. Licencia
+
+1. Si un manifiesto tiene campo `license` con valor SPDX, usar ese valor y citar su línea.
+2. Si no, buscar en la raíz, sin distinguir mayúsculas: `LICENSE`, `LICENSE.txt`,
+   `LICENSE.md`, `COPYING`, `COPYING.txt`.
+3. En esos archivos, buscar en las primeras 5 líneas un SPDX conocido:
+   MIT, Apache-2.0, BSD-3-Clause, GPL-3.0, MPL-2.0, ISC, Unlicense.
+   La cita es la línea donde aparece; si aparece en la 1, `LICENSE:1`.
+4. Si no hay evidencia: `license = None` y render «no lo sé».
+
+## 5. Punto de entrada
+
+Candidatos en este orden (se toman hasta 3, cada uno citado en `:1`):
+
+- Rust: `src/main.rs`, `src/bin/*.rs`, `src/lib.rs`.
+- JS/TS: `src/index.ts`, `src/index.js`, `index.ts`, `index.js`, campo `main` o `bin` de `package.json`.
+- Python: `main.py`, `app.py`, `__main__.py`, `src/main.py`.
+- Go: `cmd/*/main.go`, `main.go`.
+- Java/Kotlin: `src/main/java/**/Main.java`, `src/main/kotlin/**/Main.kt`.
+
+Si no hay ninguno: «no lo sé».
+
+## 6. Comandos de arranque
+
+1. Buscar bloques fences en el README y líneas que empiecen con `cargo run`,
+   `npm run`, `python`, `go run`, `docker run`, `make`.
+2. Tomar hasta 3 en orden de aparición, citando `README.md:<línea>`.
+3. Si el README no aporta, usar el default del manifiesto: `cargo run` (Cargo.toml),
+   `npm start` (package.json con script start), `go run .` (go.mod),
+   `python main.py` (si existe main.py). Cita: `manifiesto:1`.
+4. Si hay más de 3, truncar y agregar `+N más` como texto sin evidencia separada.
+
+## 7. Tests, CI y riesgos
+
+### Tests detectados
+
+Rutas que cuentan: `tests/`, `*_test.rs`, `test_*.py`, `*.test.ts`, `*.spec.ts`,
+`pytest.ini`, `jest.config.*`, `vitest.config.*`. Cita: `ruta` si es directorio (sin línea); `archivo:1` si es archivo. Ver apartado 2.
+
+### CI detectada
+
+Rutas que cuentan: `.github/workflows/*.yml`, `.github/workflows/*.yaml`,
+`.gitlab-ci.yml`, `azure-pipelines.yml`, `Jenkinsfile`, `.circleci/config.yml`.
+Cita: `ruta` si es directorio (sin línea); `archivo:1` si es archivo. Ver apartado 2.
+
+### Riesgos
+
+| Tipo | Regla | Severidad | Cita |
+|---|---|---|---|
+| Todo | `TODO`, `FIXME`, `HACK`, `XXX` en archivos de texto; máximo 3 por tipo | Info | `archivo:línea` |
+| LargeFile | archivo de texto mayor a 500 KiB (configurable) | Warn | `archivo:1` |
+| MissingLockfile | `Cargo.toml` sin `Cargo.lock`, `package.json` sin `package-lock.json`/`yarn.lock`/`pnpm-lock.yaml`, `go.mod` sin `go.sum` | Warn | `manifiesto:1` |
+
+Tope total: 5 riesgos por ficha; si hay más, truncar por orden de aparición con `+N más`.
+
+Exclusiones obligatorias al recorrer: `.git`, `target`, `node_modules`, `dist`,
+`build`, `.venv`, `vendor`, `*.exe`, `*.dll`, `*.pdb`, `*.png`, `*.jpg`.
+La presencia de lockfile NO es un riesgo; se reporta como información en `manifiestos`.
+
+## 8. Contrato git
+
+Siempre `Command`, nunca shell. Banderas comunes: `--no-pager`, `--no-color`,
+`-c core.quotepath=false`. Forma: `git -C <repo> ...`.
+
+| Hecho | Comando | Parseo |
+|---|---|---|
+| rama | `rev-parse --abbrev-ref HEAD` | salida tal cual |
+| head completo | `rev-parse HEAD` | 40 hex |
+| head corto | desde head completo | primeros 7 |
+| último commit | `log -1 --format=%s` | una línea |
+| cantidad de commits | `rev-list --count HEAD` | entero |
+| dirty | `status --porcelain=v1 -z` | salida no vacía es `true` |
+| lista de commits (hito 3) | `log -z --format=%H%x1f%h%x1f%an%x1f%aI%x1f%s` | separador `0x1f`, registros por `0x00` |
+
+«Cantidad de commits» significa **historia alcanzable desde HEAD**, no `--all`.
+Si no hay HEAD, `commit_count = 0` y error claro: «el repo no tiene commits».
+
+Validación de refs: rechazar si empieza con `-`, si contiene caracteres fuera de
+`[A-Za-z0-9_./^~-]`, o si no pasa `git check-ref-format`. Nunca interpolar en shell.
+
+## 9. Huella y caché
+
+```text
+entradas = manifiestos + README + LICENSE + entry_points + archivos de CI  (los que existan)
+para cada entrada ordenada por ruta:
+    digest = ruta + 0x00 + sha256(contenido_del_archivo)
+fingerprint = sha256(
+    «lupa-radar-v1» + 0x00 +
+    head_full + 0x00 +
+    (dirty ? «1» : «0») + 0x00 +
+    concatenar(digest)
+)
+```
+
+- Se hashea **contenido**, no solo nombres. Un README modificado sin commit cambia la huella.
+- `dirty` entra como booleano para detectar cambios que no tocan archivos clave.
+- Resultado: 64 hex en minúscula.
+- Clave de caché: `radar:<fingerprint>`.
+- Ruta del archivo: `<data_dir>/cache/radar/<fingerprint>.json`.
+- Formato: el mismo `RadarCard` serializado en JSON. Al guardar, `from_cache = false`;
+  al leer, se fuerza `from_cache = true`.
+- Antes de serializar se aplica `[privacy].redact` al texto de `Claim` y a `message` de
+  `RiskFacts`. La caché se redacta igual que el dossier.
+- Si la caché está corrupta: se ignora, se recalcula y se reporta código de salida 5 sin romper la ficha.
+
+## 10. Panel y menú en el hito 1
+
+Decisión: **render por líneas en terminal**, sin `ratatui` todavía. Es un panel interactivo
+funcional, no un trabajo de diseño visual. `ratatui` se evalúa en el hito 3 con un ADR nuevo.
+
+```text
+RADAR — <repo>
+...ficha...
+
+[1] Explicar con IA   [2] Ver commits   [3] Comparar ramas   [q] Salir   [r] Redibujar
+```
+
+Comportamiento de las opciones mientras sus historias no están implementadas:
+
+- `[1]` → escribe: «Explicación con IA: disponible en el hito 2».
+- `[2]` → escribe: «Lista de commits: disponible en el hito 3».
+- `[3]` → escribe: «Comparación de ramas: disponible en el hito 3».
+- `[q]` sale con código 0. `[r]` vuelve a dibujar la ficha.
+- Ninguna opción lanza IA ni modifica el repo analizado.
+
+## 11. Contrato de CLI
+
+```text
+lupa [--repo <path>] [radar|commits|diff|review|doctor]
+```
+
+- `--repo`: por defecto `.`. Debe ser un repo git válido.
+- `radar`: imprime la ficha y sale; es el modo usado por los tests.
+- Sin subcomando: abre el panel interactivo.
+- `commits`, `diff`, `review`: no disponibles en el hito 1; mensaje claro y código 0.
+- `doctor`: en el hito 1 comprueba solo que `git` exista.
+
+| Código | Significado |
+|---|---|
+| 0 | correcto |
+| 1 | error inesperado |
+| 2 | repo inválido |
+| 3 | git no disponible |
+| 4 | configuración inválida |
+| 5 | caché corrupta o no writable (degradación, no fatal) |
+
+Errores: una sola línea en stderr, sin stack traces y sin exponer secretos.
+Los mensajes de «no disponible» no son error: salen por stdout con código 0.
+
+## 12. Dependencias previstas
+
+Hito 1: `clap` (CLI), `serde` + `serde_json` (ficha y caché), `toml` (config),
+`thiserror` (errores), `sha2` (huella), `time` (timestamp), `regex` (redacción).
+Sin dependencias nativas, sin `unsafe` y sin FFI.
+Diferidas: `ratatui` (hito 3), cliente HTTP (hito 2).
+
+## 13. Seguridad adicional
+
+- El `endpoint` de Ollama debe ser loopback (`127.0.0.1`, `localhost`, `::1`);
+  si no lo es, error de configuración (código 4). Aplica aunque hoy no se llame al modelo.
+- Recorrido con profundidad máxima de 2 niveles para el mapa y 40 archivos como tope.
+- `symlink_metadata`: todo symlink que resuelva fuera del repo se descarta.
+- Ninguna ruta del repo se escribe jamás.
+
+## 14. Métrica de experiencia
+
+«Menos de 10 segundos» se mide con:
+
+```powershell
+Measure-Command { lupa --repo C:/Users/jonat/Documents/rust/lupa-demo radar }
+```
+
+Es un objetivo de experiencia, **no** un assertion automatizado. No entra en los tests.
