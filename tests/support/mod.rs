@@ -63,7 +63,6 @@ pub fn env_lock() -> MutexGuard<'static, ()> {
     ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner())
 }
 
-
 pub struct EnvGuard {
     entries: Vec<(&'static str, Option<OsString>)>,
 }

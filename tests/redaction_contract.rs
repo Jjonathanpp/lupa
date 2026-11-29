@@ -59,7 +59,10 @@ exit /b 0\r\n";
     let git = GitProvider::new(&repo.path).unwrap();
     let card = build_card(&repo.path, &git).unwrap();
     let json = serde_json::to_string(&card).unwrap();
-    assert!(!json.contains("sk-test-123"), "subject sin redactar: {json}");
+    assert!(
+        !json.contains("sk-test-123"),
+        "subject sin redactar: {json}"
+    );
     assert!(!json.contains("sk-test-999"), "branch sin redactar: {json}");
     assert!(json.contains("[REDACTED]"));
 }

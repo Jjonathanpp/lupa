@@ -130,6 +130,11 @@ pub fn detect(repo: &Path) -> Result<ManifestFacts> {
             });
         }
     }
+    infos.retain(|item| {
+        read_text(repo, &item.path)
+            .map(|text| text.lines().count() >= item.line as usize)
+            .unwrap_or(false)
+    });
     infos.sort_by(|a, b| a.path.cmp(&b.path));
 
     Ok(ManifestFacts {

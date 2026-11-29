@@ -1,5 +1,6 @@
 use crate::domain::GitFacts;
 use crate::errors::{LupaError, Result};
+use crate::redaction::redact;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -13,12 +14,63 @@ pub fn resolve_binary() -> Result<String> {
         ));
     }
     let path = Path::new(&binary);
-    if path.components().count() > 1 && !path.is_absolute() {
+    if path.is_absolute() {
+        return path
+            .canonicalize()
+            .map(|full| full.to_string_lossy().into_owned())
+            .map_err(|_| {
+                LupaError::InvalidConfig("no se pudo resolver el binario git".to_string())
+            });
+    }
+    if path.components().count() > 1 {
         return Err(LupaError::InvalidConfig(
             "LUPA_GIT_BIN debe ser un nombre simple o una ruta absoluta".to_string(),
         ));
     }
-    Ok(binary)
+    resolve_from_path(&binary)
+}
+
+/// Busca el binario solo en entradas absolutas de PATH. El directorio actual
+/// se excluye: un repo no confiable podria colocar ahi un git.cmd senuelo.
+fn resolve_from_path(name: &str) -> Result<String> {
+    let current = std::env::current_dir()
+        .ok()
+        .and_then(|path| path.canonicalize().ok());
+    let path_var = std::env::var_os("PATH").unwrap_or_default();
+    let mut names = vec![name.to_string()];
+    if cfg!(windows) {
+        names.extend([
+            format!("{name}.exe"),
+            format!("{name}.cmd"),
+            format!("{name}.bat"),
+        ]);
+    }
+    for directory in std::env::split_paths(&path_var) {
+        if !directory.is_absolute() {
+            continue;
+        }
+        let directory = match directory.canonicalize() {
+            Ok(path) => path,
+            Err(_) => continue,
+        };
+        if current.as_ref() == Some(&directory) {
+            continue;
+        }
+        for name in &names {
+            let candidate = directory.join(name);
+            if candidate.is_file() {
+                return candidate
+                    .canonicalize()
+                    .map(|full| full.to_string_lossy().into_owned())
+                    .map_err(|_| {
+                        LupaError::InvalidConfig("no se pudo resolver el binario git".to_string())
+                    });
+            }
+        }
+    }
+    Err(LupaError::InvalidConfig(
+        "no se encontro git en PATH".to_string(),
+    ))
 }
 
 pub struct GitProvider {
@@ -91,10 +143,10 @@ impl GitProvider {
         })?;
         let status = self.run(&["status", "--porcelain=v1", "-z"])?;
         Ok(GitFacts {
-            branch,
+            branch: redact(&branch),
             head: head_full.chars().take(7).collect(),
             head_full,
-            last_commit_subject: subject,
+            last_commit_subject: redact(&subject),
             commit_count,
             dirty: !status.is_empty(),
         })

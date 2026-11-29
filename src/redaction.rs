@@ -4,10 +4,11 @@ use std::sync::OnceLock;
 // Patrones fijos de la política de privacidad (docs/config-example.md).
 // La redacción se aplica al construir cada Claim y cada RiskFacts, antes de
 // mostrar la ficha o guardarla en caché.
+// Bearer va primero: sin esta pasada, el keyword vecino solo redacta la
+// palabra "Bearer" y deja el secreto expuesto.
 const PATTERNS: &[&str] = &[
-    r"(?i)(api[_-]?key)(\s*[:=]\s*|\s+)(\S+)",
-    r"(?i)(password|passwd|pwd)(\s*[:=]\s*|\s+)(\S+)",
-    r"(?i)(token|secret)(\s*[:=]\s*|\s+)(\S+)",
+    r"(?i)\bbearer\s+(\S+)",
+    r#"(?i)(secret[_-]?access[_-]?key|client[_-]?secret|private[_-]?key|api[_-]?key|password|passwd|pwd|token|secret|access[_-]?key)(\s*[:=]\s*|\s+)("[^"]*"|'[^']*'|\S+)"#,
 ];
 
 fn patterns() -> &'static [Regex] {
@@ -48,10 +49,7 @@ mod tests {
             redact("AWS_SECRET_ACCESS_KEY=abc123"),
             "AWS_SECRET_ACCESS_KEY=[REDACTED]"
         );
-        assert_eq!(
-            redact("password: \"hunter two\""),
-            "password: [REDACTED]"
-        );
+        assert_eq!(redact("password: \"hunter two\""), "password: [REDACTED]");
         assert_eq!(
             redact("client_secret='abcd 1234'"),
             "client_secret=[REDACTED]"

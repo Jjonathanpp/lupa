@@ -44,5 +44,4 @@ fn status_uses_common_flags_and_surfaces_failures() {
     std::env::set_var("LUPA_FAKE_FAIL_ON", "status");
     let failed = lupa::git::GitProvider::new(&repo.path).unwrap().facts();
     assert!(matches!(failed, Err(LupaError::GitFailed(_))));
-
 }
