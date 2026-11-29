@@ -111,6 +111,43 @@ fn poisoned(card: &RadarCard) -> RadarCard {
     poisoned
 }
 
+fn poison_all_evidence_paths(card: &RadarCard) -> RadarCard {
+    let mut dirty = card.clone();
+    let unsafe_path = "../../secret.txt".to_string();
+
+    for claim in dirty
+        .facts
+        .languages
+        .iter_mut()
+        .chain(dirty.facts.license.iter_mut())
+        .chain(dirty.facts.entry_points.iter_mut())
+        .chain(dirty.facts.start_commands.iter_mut())
+        .chain(dirty.facts.tests_detected.iter_mut())
+        .chain(dirty.facts.ci_detected.iter_mut())
+        .chain(dirty.facts.key_files.iter_mut())
+    {
+        if let Some(reference) = claim.evidence.first_mut() {
+            reference.path = unsafe_path.clone();
+        }
+    }
+    for manifest in &mut dirty.facts.manifests {
+        manifest.path = unsafe_path.clone();
+    }
+    for risk in &mut dirty.facts.risks {
+        if let Some(reference) = risk.evidence.first_mut() {
+            reference.path = unsafe_path.clone();
+        }
+    }
+    for node in &mut dirty.facts.folder_map {
+        node.path = unsafe_path.clone();
+    }
+    dirty
+}
+
+fn read_index_json(repo: &Path, cache: &Path) -> serde_json::Value {
+    serde_json::from_slice(&fs::read(index_path(repo, cache)).unwrap()).unwrap()
+}
+
 fn assert_clean_card(card: &RadarCard) {
     let json = serde_json::to_string(card).unwrap();
     for marker in POISON {
@@ -290,9 +327,8 @@ fn poisoned_card_from_builder_is_redacted_before_persisting() {
     fs::remove_file(index_path(&repo.path, &cache.path)).unwrap();
 
     let result = lupa::cache::load_or_build(&repo.path, &git, &cache.path, || Ok(poisoned.clone()));
-    if let Ok(card) = result {
-        assert_clean_card(&card);
-    }
+    let card = result.expect("el builder contaminado debe redactarse y devolverse");
+    assert_clean_card(&card);
     assert_clean_file(&card_path(&cache.path, &clean.fingerprint));
 }
 
@@ -362,6 +398,72 @@ fn corrupt_json_errors_do_not_echo_content() {
     assert!(
         !err.to_string().contains("sk-card-888"),
         "el error de la ficha filtro contenido: {err}"
+    );
+}
+
+#[test]
+fn redacted_card_removes_unsafe_evidence_everywhere() {
+    let repo = seed_repo();
+    let cache = TempRepo::new();
+    let git = GitProvider::new(&repo.path).unwrap();
+    let clean = build_and_cache(&repo, &git, &cache);
+    let dirty = poison_all_evidence_paths(&clean);
+
+    let redacted = dirty.redacted();
+    assert_clean_card(&redacted);
+}
+
+#[test]
+fn rebuilt_card_always_reports_from_cache_false() {
+    let repo = seed_repo();
+    let cache = TempRepo::new();
+    let git = GitProvider::new(&repo.path).unwrap();
+    build_and_cache(&repo, &git, &cache);
+
+    let cached = lupa::cache::read_cached(&repo.path, &cache.path, &git.facts().unwrap())
+        .unwrap()
+        .expect("debe servir la ficha recien guardada");
+    assert!(cached.from_cache);
+
+    fs::remove_file(index_path(&repo.path, &cache.path)).unwrap();
+    let rebuilt = lupa::cache::load_or_build(&repo.path, &git, &cache.path, || {
+        Ok(cached.clone())
+    })
+    .unwrap();
+    assert!(
+        !rebuilt.from_cache,
+        "un builder que devuelve una ficha cacheada no debe falsificar from_cache"
+    );
+
+    let saved: serde_json::Value =
+        serde_json::from_slice(&fs::read(card_path(&cache.path, &cached.fingerprint)).unwrap())
+            .unwrap();
+    assert_eq!(saved["from_cache"], serde_json::json!(false));
+}
+
+#[test]
+fn index_uses_authoritative_git_facts_not_builder_git() {
+    let repo = seed_repo();
+    let cache = TempRepo::new();
+    let git = GitProvider::new(&repo.path).unwrap();
+    let clean = build_and_cache(&repo, &git, &cache);
+    let current = git.facts().unwrap();
+
+    let mut forged = clean.clone();
+    forged.facts.git.head_full = "ffffffffffffffffffffffffffffffffffffffff".into();
+    forged.facts.git.dirty = true;
+
+    fs::remove_file(index_path(&repo.path, &cache.path)).unwrap();
+    lupa::cache::load_or_build(&repo.path, &git, &cache.path, || Ok(forged)).unwrap();
+
+    let index = read_index_json(&repo.path, &cache.path);
+    assert_eq!(
+        index["head_full"], serde_json::json!(current.head_full),
+        "el indice debe usar el git leido por load_or_build"
+    );
+    assert_eq!(
+        index["dirty"], serde_json::json!(current.dirty),
+        "el indice debe usar el dirty leido por load_or_build"
     );
 }
 
