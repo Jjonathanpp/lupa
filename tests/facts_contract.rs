@@ -117,3 +117,47 @@ fn empty_manifest_does_not_keep_an_invalid_line_reference() {
     });
     assert!(invalid.is_none(), "cita de manifest invalida: {invalid:?}");
 }
+
+
+#[test]
+fn package_json_license_is_detected_with_its_line() {
+    let repo = TempRepo::new();
+    repo.write(
+        "package.json",
+        "{\n  \"name\": \"demo\",\n  \"license\": \"MIT\"\n}\n",
+    );
+    let facts = FactExtractor::new(&repo.path)
+        .extract(&GitFacts::default())
+        .unwrap();
+    let license = facts.license.expect("debe detectar la licencia del manifest");
+    assert_eq!(license.text, "MIT");
+    assert!(
+        license
+            .evidence
+            .iter()
+            .any(|item| item.path == "package.json" && item.line == Some(3)),
+        "cita incorrecta: {:?}",
+        license.evidence
+    );
+}
+
+#[test]
+fn non_utf8_lockfile_is_still_reported_as_manifest_info() {
+    let repo = TempRepo::new();
+    repo.write(
+        "Cargo.toml",
+        "[package]\nname = \"tmp\"\nversion = \"0.1.0\"\n",
+    );
+    std::fs::write(repo.path.join("Cargo.lock"), [0xff, 0xfe]).unwrap();
+    let facts = FactExtractor::new(&repo.path)
+        .extract(&GitFacts::default())
+        .unwrap();
+    assert!(
+        facts
+            .manifests
+            .iter()
+            .any(|item| item.path == "Cargo.lock" && item.kind == "lockfile"),
+        "manifiestos: {:?}",
+        facts.manifests
+    );
+}
