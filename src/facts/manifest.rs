@@ -43,11 +43,20 @@ fn line_of(text: &str, needle: &str) -> u32 {
 
 pub fn license_from_text(text: &str, path: &str) -> Option<Claim> {
     text.lines().enumerate().find_map(|(index, line)| {
-        let (key, value) = line.split_once('=')?;
-        if key.trim() != "license" {
+        let value = if let Some((key, value)) = line.split_once('=') {
+            if key.trim() != "license" {
+                return None;
+            }
+            value
+        } else if let Some((key, value)) = line.split_once(':') {
+            if key.trim().trim_matches(['"', '\'']) != "license" {
+                return None;
+            }
+            value
+        } else {
             return None;
-        }
-        let spdx = value.trim().trim_matches(['"', '\'']);
+        };
+        let spdx = value.trim().trim_matches(['"', '\'', ',']);
         KNOWN_SPDX
             .iter()
             .find(|known| **known == spdx)
@@ -131,9 +140,13 @@ pub fn detect(repo: &Path) -> Result<ManifestFacts> {
         }
     }
     infos.retain(|item| {
-        read_text(repo, &item.path)
-            .map(|text| text.lines().count() >= item.line as usize)
-            .unwrap_or(false)
+        if item.kind == "manifest" {
+            read_text(repo, &item.path)
+                .map(|text| text.lines().count() >= item.line as usize)
+                .unwrap_or(false)
+        } else {
+            repo.join(&item.path).is_file()
+        }
     });
     infos.sort_by(|a, b| a.path.cmp(&b.path));
 

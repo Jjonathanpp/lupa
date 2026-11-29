@@ -118,7 +118,6 @@ fn empty_manifest_does_not_keep_an_invalid_line_reference() {
     assert!(invalid.is_none(), "cita de manifest invalida: {invalid:?}");
 }
 
-
 #[test]
 fn package_json_license_is_detected_with_its_line() {
     let repo = TempRepo::new();
@@ -129,7 +128,9 @@ fn package_json_license_is_detected_with_its_line() {
     let facts = FactExtractor::new(&repo.path)
         .extract(&GitFacts::default())
         .unwrap();
-    let license = facts.license.expect("debe detectar la licencia del manifest");
+    let license = facts
+        .license
+        .expect("debe detectar la licencia del manifest");
     assert_eq!(license.text, "MIT");
     assert!(
         license
