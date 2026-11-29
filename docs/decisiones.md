@@ -32,7 +32,7 @@ improvisando durante la implementación: se vuelve a preguntar.
 
 | # | Incógnita | Respuesta |
 |---|---|---|
-| D-15 | ¿Codificación de archivos? | UTF-8. Si una cita no se puede leer como UTF-8, el error se propaga y sale con código 1 (D-46); no se omite en silencio. Los manifiestos se detectan por bytes y no requieren UTF-8. |
+| D-15 | ¿Codificación de archivos? | UTF-8. Si una cita no se puede leer como UTF-8, el error se propaga y sale con código 1 (D-46); no se omite en silencio. Los lockfiles y archivos auxiliares se detectan por existencia (`is_file`) y no requieren UTF-8; los manifiestos (`Cargo.toml`, `package.json`, …) sí se leen como UTF-8 y propagan el error. |
 | D-16 | ¿Saltos de línea? | Se normalizan CRLF a `\n` antes de contar líneas. Las citas siguen siendo 1-based. |
 | D-17 | ¿Citas de directorios? | Sin línea: `tests`, no `tests:1`. Las citas de archivo sí llevan `:línea`. |
 | D-18 | ¿Cuántos riesgos? | Máximo 5 en total y hasta 3 del mismo tipo; se trunca por orden de aparición con `+N más`. |

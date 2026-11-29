@@ -43,8 +43,8 @@ redact = ["(?i)api[_-]?key\\s*=\\s*\\S+", "(?i)password\\s*=\\s*\\S+"]
 ## Notas de privacidad
 
 - El endpoint es local: no hay secretos ni APIs remotas.
-- La redacción se aplica antes de construir el dossier y antes de guardar la ficha en caché; la ficha cacheada ya pasó por la redacción central.
-- `store_raw_diff = false` evita guardar el diff crudo en el historial.
+- La ficha cacheada del hito 1 ya pasó por la redacción central. Diseño para el hito 2: la redacción se aplicará también antes de construir el dossier.
+- Diseño para el hito 6: `store_raw_diff = false` evitará guardar el diff crudo en el historial.
 - Cuando exista el cargador, un `endpoint` que no sea loopback será error de configuración (código 4).
 
 Las claves de `[git]`, `[ai]` y `[checks]` son diseño de hitos posteriores: hoy no se leen ni se guardan.
