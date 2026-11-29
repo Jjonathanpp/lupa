@@ -12,9 +12,9 @@ IA local con Ollama, modo estricto con citas, sin frontend, sin auto-fix.
 - Repo local `C:/Users/jonat/Documents/rust/lupa` en rama `main`, con `origin = https://github.com/Jjonathanpp/lupa.git`. Commits locales; sin push.
 - `Cargo.toml`, biblioteca `lupa` y `main.rs` con panel por líneas. Radar determinista implementado: dominio, extractores, GitProvider, huella, `build_card`, caché por huella y panel `[1][2][3][q][r]`.
 - Repo demo fijo en `C:/Users/jonat/Documents/rust/lupa-demo`, rama `feature`, 2 commits.
-- `cargo test --all-targets`: 57 passed, 0 failed. `cargo fmt --all --check` aplicado. `cargo clippy --all-targets -- -D warnings`: exit 0.
-- Ultimos commits: `c6f00cd`/`fd8748b` hardening de cache; `397103e` documentacion del panel; `1f71153`/`76c2f90` panel del hito 1; `69ca22f`/`4177b8d` cache de Radar; `9750ec8`/`d09fa65` `git.com` y `repo_id` canonico. Antes `ad17fa4`/`ed84d38` Bearer con comillas, `51ece04`/`5f885f3` refs, `03bca5c`/`5763a0c` status bytes y `6cc076b`/`d78fa45` licencia JSON y lockfile.
-- Seguridad cerrada: git se resuelve a ruta absoluta desde PATH sin el directorio actual; redaccion central en claims, riesgos, rama y subject; refs invalidas sin eco; status como bytes; citas de manifest con linea inexistente se descartan. La re-revision de `8c65cbe` confirmo el cierre del HIGH previo; los hallazgos LOW se cerraron en `d09fa65`. La caché valida fingerprint confinado, repo_id, GitFacts completos, huella recalculada y redaccion antes de servir una ficha; los errores de I/O se propagan.
+- `cargo test --all-targets`: 64 passed, 0 failed. `cargo fmt --all --check` aplicado. `cargo clippy --all-targets -- -D warnings`: exit 0.
+- Ultimos commits: `e8d5baf` refactor de identidad en `src/repo.rs`; `69308d7`/`6c9bb16` propagacion de I/O; `0b1bbc9`/`8067e40` regresiones de la re-revision de cache; `c6f00cd`/`fd8748b` hardening de cache; `397103e` documentacion del panel; `1f71153`/`76c2f90` panel del hito 1; `69ca22f`/`4177b8d` cache de Radar; `9750ec8`/`d09fa65` `git.com` y `repo_id` canonico. Antes `ad17fa4`/`ed84d38` Bearer con comillas, `51ece04`/`5f885f3` refs, `03bca5c`/`5763a0c` status bytes y `6cc076b`/`d78fa45` licencia JSON y lockfile.
+- Seguridad cerrada: git se resuelve a ruta absoluta desde PATH sin el directorio actual; redaccion central en claims, riesgos, rama y subject; refs invalidas sin eco; status como bytes; citas de manifest con linea inexistente se descartan. La re-revision de `8c65cbe` confirmo el cierre del HIGH previo; los hallazgos LOW se cerraron en `d09fa65`. La caché valida fingerprint confinado, repo_id, GitFacts completos, huella recalculada y redaccion antes de servir una ficha; los errores de I/O se propagan. `redacted()` sanea tambien Claim.evidence, RiskFacts.evidence y ManifestInfo.path; `from_cache` se fuerza a false al reconstruir y el indice usa los GitFacts leidos por `load_or_build`. La extraccion y la huella fallan si no pueden leer; los mensajes no ecoan rutas.
 - `cargo llvm-cov` y `cargo audit` no estan instalados: cobertura NO MEDIDA y auditoria NO EJECUTADA.
 - Blueprint del planner volcado en `docs/plan.md`; MVP y backlog definidos en `docs/mvp.md` y `docs/backlog.md`.
 
@@ -30,11 +30,11 @@ IA local con Ollama, modo estricto con citas, sin frontend, sin auto-fix.
 
 ## Proximo paso exacto
 
-S-006 y el hardening de caché están cerrados en verde (`1f71153`/`76c2f90`
-y `c6f00cd`/`fd8748b`). El siguiente paso es cerrar las revisiones finales de
-codigo y seguridad de `fd8748b`, ajustar lo que encuentren y pasar a S-007
-(dossier compacto con presupuesto y redaccion) solo cuando el hito 1 quede
-documentado y verificado.
+El hito 1 está en verde con 64 tests: S-006 (`1f71153`/`76c2f90`), hardening de
+cache (`c6f00cd`/`fd8748b`), regresiones de la re-revision (`0b1bbc9`/`8067e40`),
+propagacion de I/O (`69308d7`/`6c9bb16`) y refactor de identidad (`e8d5baf`).
+Falta la revision final sobre el estado documentado y el push a `origin/main`.
+Después se puede pasar a S-007 (dossier compacto con presupuesto y redaccion).
 
 ## Convenciones
 

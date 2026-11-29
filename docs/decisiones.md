@@ -40,7 +40,7 @@ improvisando durante la implementación: se vuelve a preguntar.
 | D-20 | ¿Dockerfile? | Manifiesto auxiliar: se detecta y se lista, pero **no** se reporta como lenguaje. |
 | D-21 | ¿Ruta del repo? | Absoluta, con `/`, sin barra final. Relativa a `%CD%` si se pasa relativa. |
 | D-22 | ¿Límites? | 40 archivos como tope, profundidad 2 para el mapa, hasta 3 lenguajes/entradas/comandos. |
-| D-23 | ¿Redacción? | Regex sobre `Claim.text` y `RiskFacts.message`, antes de mostrar y antes de guardar en caché. Requiere crate `regex`. |
+| D-23 | ¿Redacción? | `redact()` central sobre todo texto publicable (claims, riesgos, rama, subject y notas), antes de mostrar y antes de guardar en caché. Las citas y rutas se validan y se descartan si no son verificables. Requiere crate `regex`. |
 
 ## CLI y panel
 
@@ -77,4 +77,7 @@ improvisando durante la implementación: se vuelve a preguntar.
 | D-42 | ¿Evidencia TDD? | RED y GREEN reales en `docs/tdd-evidence.md`. Si no se ejecutó, se escribe «No ejecutado». |
 | D-43 | ¿Dónde vive la caché de Radar? | `<data_dir>/cache/radar/<fingerprint>.json`, con índice por repo en `<data_dir>/cache/radar/latest/<hash-del-repo>.json`. |
 | D-44 | ¿Cuándo se invalida la caché? | Si cambian HEAD, `dirty` o el contenido que entra en la huella. Una ficha corrupta se recalcula y no hace fallar el comando. |
-| D-45 | ¿Se guarda contenido sin redactar? | No. `RadarCard::redacted()` se aplica al construir, al guardar y al leer; la caché comprueba repo, GitFacts completos, huella recalculada y redacción antes de reutilizar la ficha. |
+| D-45 | ¿Se guarda contenido sin redactar? | No. `RadarCard::redacted()` se aplica al construir, al guardar y al leer; sanea también todas las evidencias y rutas. La caché comprueba repo, GitFacts completos, huella recalculada y redacción antes de reutilizar la ficha. `from_cache` solo es `true` si la ficha se leyó de disco; al reconstruir se fuerza `false` y el índice usa los GitFacts leídos de git. |
+| D-46 | ¿Qué pasa si falla una lectura durante extracción o huella? | Se propaga el error; no se produce una ficha parcial. Una ruta citada que no existe se descarta; una que existe pero no se puede leer hace fallar. Los mensajes son fijos y no repiten la ruta. |
+| D-47 | ¿Escrituras de caché concurrentes o TOCTOU? | Limitación aceptada para uso local monoproceso: no hay lock ni rename atómico en el hito 1. Las fichas se validan cruzadamente (repo, git, huella y redacción) antes de servirse. |
+| D-48 | ¿Dónde vive la identidad del repo? | En `src/repo.rs`. `radar` y `cache` usan la misma función `repo_id`; no hay `normalize` duplicado. |

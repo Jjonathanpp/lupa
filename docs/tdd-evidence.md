@@ -30,6 +30,9 @@ Los nombres de test por historia están en `docs/backlog.md`.
 | S-005 | `second_visit_uses_cache_without_reextracting` | `cargo test --test cache_contract` salió exit 1 con `error[E0433]: cannot find cache in lupa` (módulo inexistente). | `cargo test --all-targets` salió exit 0: 41 passed, 0 failed. | `cargo fmt --all --check` y `cargo clippy --all-targets -- -D warnings` exit 0; commit `4177b8d`. | GREEN |
 | S-006 | `startup_panel_shows_radar_and_unavailable_menu_message` | `cargo test --test panel_contract -- --nocapture` salió exit 1 con `error[E0432]: unresolved import lupa::panel` (módulo ausente). | `cargo test --all-targets` salió exit 0: 48 passed, 0 failed; los 5 tests de `panel_contract` en verde. | `cargo fmt --all --check` y `cargo clippy --all-targets -- -D warnings` exit 0; commit `76c2f90`. | GREEN |
 | Hardening de caché (traversal, invalidación, identidad, redacción e I/O) | 8 tests de `cache_hardening_contract` más 1 test unitario de `safe_card_path` | `cargo test --test cache_hardening_contract -- --nocapture` salió exit 1 con 8 failures por assertion: firmas `../../escape` y absolutas aceptadas, ficha de otro repo servida, cambio de contenido ignorado, secretos `sk-claim-111`/`sk-risk-222`/`sk-branch-333`/`sk-note-444` publicados, eco de `sk-index-777` en el error y extracción pese a índice no reparable. El primer intento de RED se descartó por un error de compilación en un test de Windows; se sustituyó por un caso multiplataforma antes de fijar el checkpoint. | `cargo test --test cache_hardening_contract -- --nocapture` salió exit 0: 8 passed, 0 failed. `cargo test --all-targets` salió exit 0: 57 passed, 0 failed. | `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings` y `cargo test --all-targets` con exit 0; commit `fd8748b`. | GREEN |
+| Regresiones de la revisión de caché (evidencia, `from_cache`, índice) | 11 tests de `cache_hardening_contract` | `cargo test --test cache_hardening_contract -- --nocapture` salió exit 1: 3 failures por assertion: `../../secret.txt` en la ficha, `from_cache` falsificado por el builder y `head_full` del builder en el índice. | El mismo comando salió exit 0: 11 passed, 0 failed; `cargo test --all-targets` en verde. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commits `0b1bbc9`/`8067e40`. | GREEN |
+| Propagación de errores de I/O y eco de rutas | 4 tests de `io_errors_contract` | `cargo test --test io_errors_contract -- --nocapture` salió exit 1 con 4 failures por assertion: extracción y huella sobre raíz ilegible devolvían resultados, un `Cargo.toml` directorio se omitía y el error ecoaba `../sk-test-secret.txt`. | El mismo comando salió exit 0: 4 passed, 0 failed. `cargo test --all-targets` salió exit 0: 64 passed, 0 failed. | `cargo fmt --all`, `cargo fmt --all --check` y `cargo clippy --all-targets -- -D warnings` con exit 0; commits `69308d7`/`6c9bb16`. | GREEN |
+| Identidad del repo (refactor) | `repo_id_rejects_paths_that_cannot_be_canonicalized`, `normalize_text_handles_unc_and_trailing_slash`, `repo_id_is_canonical_path_with_forward_slashes` | Sin RED nuevo: refactor sin cambio de comportamiento sobre tests ya verdes. | `cargo test --all-targets` salió exit 0: 64 passed, 0 failed. | `cargo fmt --all --check` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `e8d5baf`. | GREEN |
 
 ## Checkpoints Git verificados
 
@@ -58,6 +61,16 @@ Los nombres de test por historia están en `docs/backlog.md`.
 23. `76c2f90 feat: add hito 1 line panel with unavailable menu messages` — GREEN de S-006; suite en verde (48 tests).
 24. `c6f00cd test: reproducers for cache hardening boundary` — RED válido de los 8 contratos de caché; todos fallaron por assertion.
 25. `fd8748b fix: harden radar cache boundary and central redaction` — GREEN del hardening; suite en verde (57 tests).
+26. `0b1bbc9 test: reproduce cache review regressions` — RED de 3 contratos nuevos; 8 passed, 3 failed, todos por assertion.
+27. `8067e40 fix: sanitize all card evidence and keep cache facts authoritative` — GREEN; 11 passed en el contrato de caché.
+28. `69308d7 test: reproduce io propagation regressions` — RED de 4 contratos de I/O; 0 passed, 4 failed por assertion.
+29. `6c9bb16 fix: propagate io errors instead of producing partial cards` — GREEN de la propagación.
+30. `e8d5baf refactor: keep repo identity out of radar` — identidad en `src/repo.rs`; suite en verde (64 tests).
+
+## Re-revisión de `fd8748b`
+
+Tres revisiones independientes (general, seguridad y Rust) coincidieron en tres brechas: `redacted()` no saneaba todas las evidencias, `load_or_build` podía servir `from_cache: true` falsificado y el índice usaba los `GitFacts` del builder en vez de los leídos de git. Se cerraron con `0b1bbc9`/`8067e40`. La revisión de seguridad también pidió propagar errores de I/O en la extracción y la huella: se cerró con `69308d7`/`6c9bb16`, incluido un mensaje de error fijo que no repite la ruta. La duplicación de `normalize` entre `radar` y `cache` se cerró con `e8d5baf`.
+Quedan como limitaciones aceptadas para uso local monoproceso: escrituras de caché sin lock ni rename atómico, y la ventana TOCTOU entre validar y leer una ruta. Ninguna de las revisiones encontró traversal explotable vía `fingerprint` ni fuga desde errores de serde o git.
 
 ## Re-revisión de seguridad sobre `8c65cbe`
 
@@ -82,6 +95,9 @@ Los dos hallazgos LOW que quedaban (`git.com` en `PATHEXT` y el fallback insegur
 - Los manifiestos con número de línea inexistente se descartan; la licencia también se detecta en `package.json`; los lockfiles no UTF-8 siguen contando como evidencia.
 - `repo_id` también normaliza rutas UNC de Windows a `//server/share`.
 - La caché guarda la ficha en `<data_dir>/cache/radar/<fingerprint>.json` con un índice por repo; la segunda visita no vuelve a extraer. Antes de servir valida que el fingerprint sea 64 hex minúsculas, que la ruta quede dentro de `cache/radar`, que `repo_id` y todos los `GitFacts` coincidan, que la huella recalculada sea igual y que la ficha esté redactada; si el contenido cambió, recalcula. Los JSON inválidos producen mensajes fijos sin eco del contenido y un error de I/O no reparable se propaga sin extraer.
+- `RadarCard::redacted()` sanea toda evidencia (claims, riesgos, manifiestos y carpetas), descarta citas no verificables, fuerza `from_cache = false` al reconstruir y guarda el índice con los `GitFacts` autoritativos leídos al inicio.
+- La extracción y la huella propagan errores de lectura: un repo ilegible o un archivo citado que no se puede leer hacen fallar la operación, y los errores por rutas inseguras no repiten la ruta.
+- `src/repo.rs` es la única fuente de la identidad del repo; `radar` y `cache` la comparten.
 - El panel del hito 1 muestra la ficha y el menú `[1][2][3][q][r]`; `[1][2][3]` imprimen el mensaje de hito y salen con código 0, `[q]` sale con código 0, `[r]` redibuja y sigue esperando tecla, y cualquier otra tecla se ignora. Ninguna opción lanza IA ni toca el repo.
 
 ## Huecos conocidos
@@ -89,3 +105,5 @@ Los dos hallazgos LOW que quedaban (`git.com` en `PATHEXT` y el fallback insegur
 - Cobertura numérica no medida: `cargo llvm-cov` no está instalado.
 - Auditoría de dependencias no ejecutada: `cargo audit` no está instalado.
 - La TUI con `ratatui` sigue sin implementarse: está prevista para el hito 3. El panel por líneas de S-006 está en verde.
+- Escrituras de caché sin lock ni rename atómico, y TOCTOU entre validar y leer: aceptadas para uso local monoproceso; las fichas se validan cruzadamente antes de servirse.
+- La redacción cubre secretos con keyword o `Bearer`; formatos sin keyword (`ghp_…`, PEM, JWT) quedan fuera del modelo de amenazas.

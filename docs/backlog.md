@@ -17,7 +17,7 @@ El mapa oficial historia → test → evidencia está en `docs/tdd-evidence.md`.
 
 S-001 y S-003 comparten test: ambas se validan en la misma ficha. Está declarado.
 
-Hardening adicional del hito 1: `cache_hardening_contract` cubre traversal del fingerprint, recálculo de huella, identidad del repo, GitFacts completos, redacción en la frontera, mensajes sin eco y errores de I/O irreparables. RED `c6f00cd`, GREEN `fd8748b`.
+Hardening adicional del hito 1: `cache_hardening_contract` cubre traversal del fingerprint, recálculo de huella, identidad del repo, GitFacts completos, redacción en la frontera, mensajes sin eco y errores de I/O irreparables. RED `c6f00cd`, GREEN `fd8748b`. La re-revisión añadió 3 regresiones (toda la evidencia saneada, `from_cache = false` al reconstruir, índice con GitFacts autoritativos): RED `0b1bbc9`, GREEN `8067e40`. `io_errors_contract` cubre la propagación de errores de I/O y el no eco de rutas: RED `69308d7`, GREEN `6c9bb16`; el refactor de identidad quedó en `e8d5baf`.
 
 ## EPIC-2 — Explicación con IA local y estricta
 
