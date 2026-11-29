@@ -19,4 +19,4 @@ empezar y qué olor raro tiene el repo antes de leerlo.
 
 ## Estado
 
-Todo.
+GREEN. Evidencia en `docs/tdd-evidence.md`.

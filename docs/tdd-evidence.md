@@ -22,6 +22,10 @@ Los nombres de test por historia están en `docs/backlog.md`.
 | Seguridad A-1 (seguimiento) | `git_binary_is_resolved_to_absolute_path`, `secret_in_git_subject_and_branch_is_redacted_in_card_json`, `empty_manifest_does_not_keep_an_invalid_line_reference`, `redacts_compound_keys_bearer_and_quoted_values` | `cargo test --no-fail-fast --test git_binary_contract --test redaction_contract --test facts_contract` salió exit 1: `binario no absoluto: git`; subject `fix: password=sk-test-123` y branch `feature/api-key=sk-test-999` en el JSON; `ManifestInfo { path: "Cargo.toml", line: 1 }` con archivo vacío; `password: [REDACTED] abc123`. | Tras separar el GREEN previo en `be19cb1` y fijar RED en `31c7c6e`, `cargo test --all-targets` salió exit 0: 26 passed, 0 failed. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `132a282`. | GREEN |
 | Refactor UNC | `normalize_text_handles_unc_and_trailing_slash` | `cargo test --lib radar::tests::normalize_text_handles_unc_and_trailing_slash` salió exit 1 con `not yet implemented`. | `cargo test --all-targets` salió exit 0: 27 passed, 0 failed. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `d1ed2b5`. | GREEN |
 | Seguridad A-1 (Bearer aislado) | `redacts_isolated_bearer_value`, `isolated_bearer_in_git_facts_is_redacted_in_card_json` | `cargo test --lib redaction::tests::redacts_isolated_bearer_value` salió exit 1: `Authorization: sk-live-SECRETVALUE[REDACTED]`; el contrato JSON mostró `feature/sk-branch-777[REDACTED]` y `fix: sk-subject-888[REDACTED]`. | `cargo test --all-targets` salió exit 0: 29 passed, 0 failed. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `0684c79`. | GREEN |
+| Re-revisión Bearer (comillas y sobre-redacción) | `redacts_quoted_bearer_value_without_leaking_fragment`, `leaves_normal_language_mentions_of_keywords_untouched` | `cargo test --lib redaction::tests` salió exit 1: `[REDACTED] def"` y `fix token [REDACTED] race`. | `cargo test --all-targets` salió exit 0: 31 passed, 0 failed. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `ed84d38`. | GREEN |
+| Seguridad (refs) | `invalid_ref_errors_do_not_echo_the_reference` | `cargo test --test git_ref_contract` salió exit 1: `repo inválido: ref invalida: feature/token=abc`. | `cargo test --all-targets` salió exit 0: 32 passed, 0 failed. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `5f885f3`. | GREEN |
+| Seguridad (status bytes) | `status_with_non_utf8_bytes_marks_repo_dirty` | `cargo test --test git_status_contract status_with_non_utf8_bytes_marks_repo_dirty` salió exit 1: `Utf8(FromUtf8Error { bytes: [255], ... })`. | `cargo test --all-targets` salió exit 0: 33 passed, 0 failed. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `5763a0c`. | GREEN |
+| Radar (licencia JSON y lockfile) | `package_json_license_is_detected_with_its_line`, `non_utf8_lockfile_is_still_reported_as_manifest_info` | `cargo test --test facts_contract` salió exit 1: `debe detectar la licencia del manifest` y `manifiestos: [ManifestInfo { path: "Cargo.toml", kind: "manifest", line: 2 }]`. | `cargo test --all-targets` salió exit 0: 35 passed, 0 failed. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `d78fa45`. | GREEN |
 | S-005 | `second_visit_uses_cache_without_reextracting` | No ejecutado | No ejecutado | No ejecutado | No iniciada |
 | S-006 | `startup_panel_shows_radar_and_unavailable_menu_message` | No ejecutado | No ejecutado | No ejecutado | No iniciada |
 
@@ -36,17 +40,35 @@ Los nombres de test por historia están en `docs/backlog.md`.
 7. `d1ed2b5 refactor: normalize windows UNC repo ids` — refactor final; suite en verde (27 tests).
 8. `0cfa8a9 test: reproducers for isolated bearer secret leak` — RED del hallazgo HIGH de re-revisión.
 9. `0684c79 fix: redact isolated bearer values with per-pattern replacement` — GREEN; suite en verde (29 tests).
+10. `ad17fa4 test: reproducers for bearer quoting and keyword over-redaction` — RED de la re-revisión de Bearer.
+11. `ed84d38 fix: avoid bearer fragments and keyword over-redaction` — GREEN; suite en verde (31 tests).
+12. `51ece04 test: reproducer for invalid ref error leak` — RED del eco de refs.
+13. `5f885f3 fix: stop echoing invalid git refs in errors` — GREEN; suite en verde (32 tests).
+14. `03bca5c test: reproducer for non-utf8 git status` — RED de `status` con bytes no UTF-8.
+15. `5763a0c fix: treat git status output as bytes` — GREEN; suite en verde (33 tests).
+16. `6cc076b test: reproducers for json license and non-utf8 lockfile` — RED de licencia JSON y lockfile.
+17. `d78fa45 fix: detect json licenses and keep non-utf8 lockfile evidence` — GREEN; suite en verde (35 tests).
+
+## Re-revisión de seguridad sobre `8c65cbe`
+
+El revisor confirmó que el HIGH previo de Bearer aislado estaba cerrado en `8c65cbe`.
+También informó de dos hallazgos nuevos y uno documental, cerrados después:
+fuga parcial con `Bearer "abc def"` y sobre-redacción de lenguaje natural (`ed84d38`);
+eco de refs inválidas (`5f885f3`); `status` con bytes no UTF-8 (`5763a0c`);
+licencia en `package.json` y lockfile no UTF-8 (`d78fa45`).
+La frase que decía «antes de guardar la caché» era inexacta porque la caché no existe todavía;
+se corrigió en `docs/config-example.md` y en esta evidencia.
 
 ## Garantías cubiertas por los tests en verde
 
 - La ficha detecta Rust, licencia MIT, entrada `src/main.rs`, arranque, tests, CI y riesgos simples del repo demo.
 - Los hechos Git salen de HEAD, con rama, subject y cantidad de commits alcanzables desde HEAD.
 - Toda claim publicada tiene evidencia dentro del repo, archivo existente y línea existente.
-- Los secretos se redactan en `Claim`, `RiskFacts`, `branch` y `last_commit_subject` antes de entrar a la ficha o a la caché; cubre `Bearer`, claves compuestas y valores entre comillas.
+- Los secretos se redactan en `Claim`, `RiskFacts`, `branch` y `last_commit_subject` antes de entrar a la ficha; cubre `Bearer` aislado y entre comillas, claves compuestas y flags CLI. La caché aún no está implementada.
 - La huella depende solo de HEAD, `dirty`, manifiestos, README, LICENSE, entradas y CI; ignora cambios en archivos citados por otras secciones y en señuelos `README.cache`.
 - `repo_id` es la ruta canónica con `/`, sin `..` ni prefijo `\\?\` de Windows.
-- `GitProvider::new` acepta subdirectorios del worktree; `status` usa los flags comunes y falla si git falla; el binario git se resuelve a ruta absoluta desde entradas absolutas de `PATH`, sin usar el directorio actual, y `LUPA_GIT_BIN` admite nombre simple o ruta absoluta.
-- Los manifiestos con número de línea inexistente se descartan.
+- `GitProvider::new` acepta subdirectorios del worktree; `status` usa los flags comunes, falla si git falla y trata la salida como bytes; los errores de refs inválidas no ecoan la ref; el binario git se resuelve a ruta absoluta desde entradas absolutas de `PATH`, sin usar el directorio actual, y `LUPA_GIT_BIN` admite nombre simple o ruta absoluta.
+- Los manifiestos con número de línea inexistente se descartan; la licencia también se detecta en `package.json`; los lockfiles no UTF-8 siguen contando como evidencia.
 - `repo_id` también normaliza rutas UNC de Windows a `//server/share`.
 
 ## Huecos conocidos

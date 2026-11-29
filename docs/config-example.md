@@ -43,7 +43,7 @@ redact = ["(?i)api[_-]?key\\s*=\\s*\\S+", "(?i)password\\s*=\\s*\\S+"]
 ## Notas de privacidad
 
 - El endpoint es local: no hay secretos ni APIs remotas.
-- La redacción se aplica antes de construir el dossier y antes de guardar la caché.
+- La redacción se aplica antes de construir el dossier. La caché aún no está implementada; cuando se implemente, la ficha cacheada pasará por la misma redacción.
 - `store_raw_diff = false` evita guardar el diff crudo en el historial.
 - Un `endpoint` que no sea loopback es error de configuración (código 4).
 

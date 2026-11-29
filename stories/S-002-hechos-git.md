@@ -24,4 +24,4 @@ Ver tabla del apartado 8 de `docs/ficha-spec.md`.
 
 ## Estado
 
-Todo.
+GREEN. Evidencia en `docs/tdd-evidence.md`.
