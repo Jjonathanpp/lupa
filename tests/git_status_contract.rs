@@ -1,10 +1,11 @@
 mod support;
 
 use lupa::errors::LupaError;
-use support::TempRepo;
+use support::{env_lock, set_env, TempRepo};
 
 #[test]
 fn status_uses_common_flags_and_surfaces_failures() {
+    let _lock = env_lock();
     let repo = TempRepo::new();
     let log = repo.path.join("args.log");
     let bin = repo.path.join("fake_git.cmd");
@@ -12,8 +13,8 @@ fn status_uses_common_flags_and_surfaces_failures() {
         .replace('\n', "\r\n");
     std::fs::write(&bin, script).unwrap();
 
-    std::env::set_var("LUPA_GIT_BIN", &bin);
-    std::env::set_var("LUPA_FAKE_LOG", &log);
+    let _git_bin = set_env("LUPA_GIT_BIN", &bin);
+    let _fake_log = set_env("LUPA_FAKE_LOG", &log);
     std::env::remove_var("LUPA_FAKE_FAIL_ON");
 
     let facts = lupa::git::GitProvider::new(&repo.path)
@@ -44,7 +45,4 @@ fn status_uses_common_flags_and_surfaces_failures() {
     let failed = lupa::git::GitProvider::new(&repo.path).unwrap().facts();
     assert!(matches!(failed, Err(LupaError::GitFailed(_))));
 
-    std::env::remove_var("LUPA_FAKE_FAIL_ON");
-    std::env::remove_var("LUPA_GIT_BIN");
-    std::env::remove_var("LUPA_FAKE_LOG");
 }

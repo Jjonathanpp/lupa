@@ -41,4 +41,25 @@ mod tests {
         assert_eq!(redact("password=abc123"), "password=[REDACTED]");
         assert_eq!(redact("token: xyz"), "token: [REDACTED]");
     }
+    #[test]
+    fn redacts_compound_keys_bearer_and_quoted_values() {
+        assert_eq!(redact("password: Bearer abc123"), "password: [REDACTED]");
+        assert_eq!(
+            redact("AWS_SECRET_ACCESS_KEY=abc123"),
+            "AWS_SECRET_ACCESS_KEY=[REDACTED]"
+        );
+        assert_eq!(
+            redact("password: \"hunter two\""),
+            "password: [REDACTED]"
+        );
+        assert_eq!(
+            redact("client_secret='abcd 1234'"),
+            "client_secret=[REDACTED]"
+        );
+    }
+
+    #[test]
+    fn leaves_text_without_secrets_untouched() {
+        assert_eq!(redact("cargo run"), "cargo run");
+    }
 }

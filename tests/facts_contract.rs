@@ -101,3 +101,19 @@ fn extract_discards_claims_with_invalid_citations() {
         }
     }
 }
+
+#[test]
+fn empty_manifest_does_not_keep_an_invalid_line_reference() {
+    let repo = TempRepo::new();
+    support::init_git(&repo.path);
+    repo.write("Cargo.toml", "");
+    support::commit_all(&repo.path, "init");
+
+    let git = lupa::git::GitProvider::new(&repo.path).unwrap();
+    let card = lupa::radar::build_card(&repo.path, &git).unwrap();
+    let invalid = card.facts.manifests.iter().find(|item| {
+        let text = std::fs::read_to_string(repo.path.join(&item.path)).unwrap_or_default();
+        item.line as usize > text.lines().count()
+    });
+    assert!(invalid.is_none(), "cita de manifest invalida: {invalid:?}");
+}
