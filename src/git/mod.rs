@@ -101,7 +101,7 @@ impl GitProvider {
         Ok(provider)
     }
 
-    fn run(&self, args: &[&str]) -> Result<String> {
+    fn run_bytes(&self, args: &[&str]) -> Result<Vec<u8>> {
         let output = Command::new(&self.binary)
             .arg("-C")
             .arg(&self.repo)
@@ -120,7 +120,11 @@ impl GitProvider {
             let code = output.status.code().unwrap_or(-1);
             return Err(LupaError::GitFailed(format!("git fallo (codigo {code})")));
         }
-        Ok(String::from_utf8(output.stdout)?.trim().to_string())
+        Ok(output.stdout)
+    }
+
+    fn run(&self, args: &[&str]) -> Result<String> {
+        Ok(String::from_utf8(self.run_bytes(args)?)?.trim().to_string())
     }
 
     pub fn head_full(&self) -> Result<String> {
@@ -141,7 +145,7 @@ impl GitProvider {
         let commit_count = count.parse::<u32>().map_err(|_| {
             LupaError::GitFailed("rev-list devolvio un numero invalido".to_string())
         })?;
-        let status = self.run(&["status", "--porcelain=v1", "-z"])?;
+        let status = self.run_bytes(&["status", "--porcelain=v1", "-z"])?;
         Ok(GitFacts {
             branch: redact(&branch),
             head: head_full.chars().take(7).collect(),

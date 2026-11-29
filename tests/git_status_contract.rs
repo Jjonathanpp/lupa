@@ -46,7 +46,6 @@ fn status_uses_common_flags_and_surfaces_failures() {
     assert!(matches!(failed, Err(LupaError::GitFailed(_))));
 }
 
-
 #[test]
 fn status_with_non_utf8_bytes_marks_repo_dirty() {
     let _lock = env_lock();
