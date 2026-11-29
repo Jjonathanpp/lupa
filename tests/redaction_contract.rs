@@ -67,7 +67,6 @@ exit /b 0\r\n";
     assert!(json.contains("[REDACTED]"));
 }
 
-
 #[test]
 fn isolated_bearer_in_git_facts_is_redacted_in_card_json() {
     let _lock = env_lock();
@@ -97,7 +96,13 @@ exit /b 0\r\n";
     let git = GitProvider::new(&repo.path).unwrap();
     let card = build_card(&repo.path, &git).unwrap();
     let json = serde_json::to_string(&card).unwrap();
-    assert!(!json.contains("sk-branch-777"), "branch sin redactar: {json}");
-    assert!(!json.contains("sk-subject-888"), "subject sin redactar: {json}");
+    assert!(
+        !json.contains("sk-branch-777"),
+        "branch sin redactar: {json}"
+    );
+    assert!(
+        !json.contains("sk-subject-888"),
+        "subject sin redactar: {json}"
+    );
     assert!(json.contains("[REDACTED]"));
 }

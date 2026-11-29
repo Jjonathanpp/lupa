@@ -1,31 +1,39 @@
 use regex::Regex;
 use std::sync::OnceLock;
 
-// Patrones fijos de la política de privacidad (docs/config-example.md).
-// La redacción se aplica al construir cada Claim y cada RiskFacts, antes de
-// mostrar la ficha o guardarla en caché.
-// Bearer va primero: sin esta pasada, el keyword vecino solo redacta la
-// palabra "Bearer" y deja el secreto expuesto.
-const PATTERNS: &[&str] = &[
-    r"(?i)\bbearer\s+(\S+)",
-    r#"(?i)(secret[_-]?access[_-]?key|client[_-]?secret|private[_-]?key|api[_-]?key|password|passwd|pwd|token|secret|access[_-]?key)(\s*[:=]\s*|\s+)("[^"]*"|'[^']*'|\S+)"#,
+// Patrones fijos de la politica de privacidad (docs/config-example.md).
+// La redaccion se aplica al construir cada Claim y cada RiskFacts, antes de
+// mostrar la ficha o guardarla en cache.
+// Cada patron lleva su reemplazo: Bearer no tiene grupos de keyword, asi que
+// reutilizar la plantilla compartida volveria a emitir el secreto.
+const PATTERNS: &[(&str, &str)] = &[
+    (r"(?i)\bbearer\s+(\S+)", "[REDACTED]"),
+    (
+        r#"(?i)(secret[_-]?access[_-]?key|client[_-]?secret|private[_-]?key|api[_-]?key|password|passwd|pwd|token|secret|access[_-]?key)(\s*[:=]\s*|\s+)("[^"]*"|'[^']*'|\S+)"#,
+        "$1$2[REDACTED]",
+    ),
 ];
 
-fn patterns() -> &'static [Regex] {
-    static CACHE: OnceLock<Vec<Regex>> = OnceLock::new();
+fn entries() -> &'static [(Regex, &'static str)] {
+    static CACHE: OnceLock<Vec<(Regex, &'static str)>> = OnceLock::new();
     CACHE.get_or_init(|| {
         PATTERNS
             .iter()
-            .map(|pattern| Regex::new(pattern).expect("patrón de redacción fijo y válido"))
+            .map(|(pattern, replacement)| {
+                (
+                    Regex::new(pattern).expect("patron de redaccion fijo y valido"),
+                    *replacement,
+                )
+            })
             .collect()
     })
 }
 
 pub fn redact(text: &str) -> String {
-    patterns()
+    entries()
         .iter()
-        .fold(text.to_string(), |current, pattern| {
-            pattern.replace_all(&current, "$1$2[REDACTED]").into_owned()
+        .fold(text.to_string(), |current, (pattern, replacement)| {
+            pattern.replace_all(&current, *replacement).into_owned()
         })
 }
 
