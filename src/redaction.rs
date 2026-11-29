@@ -57,6 +57,15 @@ mod tests {
     }
 
     #[test]
+    fn redacts_isolated_bearer_value() {
+        assert_eq!(
+            redact("Authorization: Bearer sk-live-SECRETVALUE"),
+            "Authorization: [REDACTED]"
+        );
+        assert_eq!(redact("Bearer abc123"), "[REDACTED]");
+    }
+
+    #[test]
     fn leaves_text_without_secrets_untouched() {
         assert_eq!(redact("cargo run"), "cargo run");
     }
