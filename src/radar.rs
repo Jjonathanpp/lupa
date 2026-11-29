@@ -29,10 +29,28 @@ pub fn build_card(repo: &Path, git: &GitProvider) -> Result<RadarCard> {
 /// y sin .. ni barras finales.
 fn normalize(repo: &Path) -> String {
     let canonical = repo.canonicalize().unwrap_or_else(|_| repo.to_path_buf());
-    let lossy = canonical.to_string_lossy();
-    let stripped = lossy.strip_prefix("\\\\?\\").unwrap_or(lossy.as_ref());
+    normalize_text(&canonical.to_string_lossy())
+}
+
+pub(crate) fn normalize_text(text: &str) -> String {
+    let stripped = if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        format!("//{rest}")
+    } else {
+        text.strip_prefix(r"\\?\").unwrap_or(text).to_string()
+    };
     stripped
         .replace('\\', "/")
         .trim_end_matches('/')
         .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_text;
+
+    #[test]
+    fn normalize_text_handles_unc_and_trailing_slash() {
+        assert_eq!(normalize_text(r"\\?\UNC\server\share\"), "//server/share");
+        assert_eq!(normalize_text(r"C:\repo\"), "C:/repo");
+    }
 }
