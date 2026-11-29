@@ -158,10 +158,12 @@ impl GitProvider {
                 c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '/' | '^' | '~' | '-')
             });
         if !allowed {
-            return Err(LupaError::InvalidRepo(format!("ref invalida: {reference}")));
+            return Err(LupaError::InvalidRepo(
+                "ref invalida: formato no permitido".to_string(),
+            ));
         }
         self.run(&["check-ref-format", "--branch", reference])
-            .map_err(|_| LupaError::InvalidRepo(format!("ref invalida: {reference}")))?;
+            .map_err(|_| LupaError::InvalidRepo("ref invalida: git la rechazo".to_string()))?;
         Ok(())
     }
 }
