@@ -19,6 +19,8 @@ Los nombres de test por historia están en `docs/backlog.md`.
 | S-002 | `radar_card_includes_git_facts` | Mismo RED del ciclo #1 (módulos inexistentes). | Incluido en las 3 pruebas en verde del ciclo #1. | Sin cambios específicos. | GREEN |
 | S-004 | `radar_card_detects_tests_ci_and_simple_risks` | Mismo RED del ciclo #1 (módulos inexistentes). | Incluido en las 3 pruebas en verde del ciclo #1. | Sin cambios específicos. | GREEN |
 | Hardening A-1/M-1/M-2/M-3/B-1 | 8 targets de regresión | `facts_contract`, `evidence_contract`, `fingerprint_contract`, `repo_id_contract`, `git_subdir_contract`, `git_status_contract`, `redaction_contract` y `--lib is_valid_claim...` salieron exit 1 por los defectos buscados: orden `["a.txt", "B.txt"]`, cita inexistente `.github/workflows/ci.yml:1`, `missing.txt` considerado seguro, ruta `sub/..` sin canonizar, `npm start` sin script, secreto `sk-test-123` en la ficha y funciones `is_valid_claim`/`resolve_binary` ausentes. | `cargo test --all-targets` salió exit 0: 20 passed, 0 failed. | `cargo fmt --all` aplicado; `cargo clippy --all-targets -- -D warnings` salió exit 0. | GREEN |
+| Seguridad A-1 (seguimiento) | `git_binary_is_resolved_to_absolute_path`, `secret_in_git_subject_and_branch_is_redacted_in_card_json`, `empty_manifest_does_not_keep_an_invalid_line_reference`, `redacts_compound_keys_bearer_and_quoted_values` | `cargo test --no-fail-fast --test git_binary_contract --test redaction_contract --test facts_contract` salió exit 1: `binario no absoluto: git`; subject `fix: password=sk-test-123` y branch `feature/api-key=sk-test-999` en el JSON; `ManifestInfo { path: "Cargo.toml", line: 1 }` con archivo vacío; `password: [REDACTED] abc123`. | Tras separar el GREEN previo en `be19cb1` y fijar RED en `31c7c6e`, `cargo test --all-targets` salió exit 0: 26 passed, 0 failed. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `132a282`. | GREEN |
+| Refactor UNC | `normalize_text_handles_unc_and_trailing_slash` | `cargo test --lib radar::tests::normalize_text_handles_unc_and_trailing_slash` salió exit 1 con `not yet implemented`. | `cargo test --all-targets` salió exit 0: 27 passed, 0 failed. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `d1ed2b5`. | GREEN |
 | S-005 | `second_visit_uses_cache_without_reextracting` | No ejecutado | No ejecutado | No ejecutado | No iniciada |
 | S-006 | `startup_panel_shows_radar_and_unavailable_menu_message` | No ejecutado | No ejecutado | No ejecutado | No iniciada |
 
@@ -27,17 +29,22 @@ Los nombres de test por historia están en `docs/backlog.md`.
 1. `f82a09e test: reproducer for deterministic radar card` — RED del ciclo #1, en la rama activa `main`.
 2. `5758259 feat: build deterministic radar card from repo facts` — GREEN funcional del ciclo #1.
 3. `3463f64 test: reproducers for radar hardening` — RED de los 8 contratos de regresión.
-4. Próximo checkpoint: `fix: harden radar citations redaction and git boundary` — GREEN de hardening, pendiente de crear en este momento.
+4. `be19cb1 fix: harden radar citations redaction and git boundary` — GREEN del hardening revisado.
+5. `31c7c6e test: reproducers for security hardening follow-up` — RED del seguimiento de seguridad.
+6. `132a282 fix: resolve git binary safely and redact every published field` — GREEN del seguimiento.
+7. `d1ed2b5 refactor: normalize windows UNC repo ids` — refactor final; suite en verde (27 tests).
 
 ## Garantías cubiertas por los tests en verde
 
 - La ficha detecta Rust, licencia MIT, entrada `src/main.rs`, arranque, tests, CI y riesgos simples del repo demo.
 - Los hechos Git salen de HEAD, con rama, subject y cantidad de commits alcanzables desde HEAD.
 - Toda claim publicada tiene evidencia dentro del repo, archivo existente y línea existente.
-- Los secretos en comandos del README se redactan antes de entrar a la ficha.
+- Los secretos se redactan en `Claim`, `RiskFacts`, `branch` y `last_commit_subject` antes de entrar a la ficha o a la caché; cubre `Bearer`, claves compuestas y valores entre comillas.
 - La huella depende solo de HEAD, `dirty`, manifiestos, README, LICENSE, entradas y CI; ignora cambios en archivos citados por otras secciones y en señuelos `README.cache`.
 - `repo_id` es la ruta canónica con `/`, sin `..` ni prefijo `\\?\` de Windows.
-- `GitProvider::new` acepta subdirectorios del worktree; `status` usa los flags comunes y falla si git falla; el binario git queda limitado a nombre simple o ruta absoluta.
+- `GitProvider::new` acepta subdirectorios del worktree; `status` usa los flags comunes y falla si git falla; el binario git se resuelve a ruta absoluta desde entradas absolutas de `PATH`, sin usar el directorio actual, y `LUPA_GIT_BIN` admite nombre simple o ruta absoluta.
+- Los manifiestos con número de línea inexistente se descartan.
+- `repo_id` también normaliza rutas UNC de Windows a `//server/share`.
 
 ## Huecos conocidos
 
