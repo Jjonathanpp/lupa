@@ -71,29 +71,34 @@ pub fn is_safe(repo: &Path, relative: &str) -> bool {
     full.starts_with(&base) && full != base
 }
 
-/// Toda Claim publicada debe tener evidencia verificable y lineas existentes.
-pub fn is_valid_claim(repo: &Path, item: &Claim) -> bool {
-    if item.evidence.is_empty() {
+/// Una cita publicable debe ser relativa, estar dentro del repo y, si marca
+/// linea, que la linea exista. No se fia del contenido del JSON de entrada.
+pub fn is_valid_evidence(repo: &Path, reference: &EvidenceRef) -> bool {
+    if !is_safe(repo, &reference.path) {
         return false;
     }
-    item.evidence.iter().all(|reference| {
-        if !is_safe(repo, &reference.path) {
-            return false;
-        }
-        let full = repo.join(&reference.path);
-        match reference.line {
-            Some(line) => {
-                if line == 0 {
-                    return false;
-                }
-                let Ok(text) = std::fs::read_to_string(&full) else {
-                    return false;
-                };
-                text.lines().count() >= line as usize
+    let full = repo.join(&reference.path);
+    match reference.line {
+        Some(line) => {
+            if line == 0 {
+                return false;
             }
-            None => full.exists(),
+            let Ok(text) = std::fs::read_to_string(&full) else {
+                return false;
+            };
+            text.lines().count() >= line as usize
         }
-    })
+        None => full.exists(),
+    }
+}
+
+/// Toda Claim publicada debe tener evidencia verificable y lineas existentes.
+pub fn is_valid_claim(repo: &Path, item: &Claim) -> bool {
+    !item.evidence.is_empty()
+        && item
+            .evidence
+            .iter()
+            .all(|reference| is_valid_evidence(repo, reference))
 }
 
 pub fn hex(bytes: &[u8]) -> String {

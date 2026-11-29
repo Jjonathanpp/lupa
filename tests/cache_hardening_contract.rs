@@ -426,10 +426,8 @@ fn rebuilt_card_always_reports_from_cache_false() {
     assert!(cached.from_cache);
 
     fs::remove_file(index_path(&repo.path, &cache.path)).unwrap();
-    let rebuilt = lupa::cache::load_or_build(&repo.path, &git, &cache.path, || {
-        Ok(cached.clone())
-    })
-    .unwrap();
+    let rebuilt =
+        lupa::cache::load_or_build(&repo.path, &git, &cache.path, || Ok(cached.clone())).unwrap();
     assert!(
         !rebuilt.from_cache,
         "un builder que devuelve una ficha cacheada no debe falsificar from_cache"
@@ -458,11 +456,13 @@ fn index_uses_authoritative_git_facts_not_builder_git() {
 
     let index = read_index_json(&repo.path, &cache.path);
     assert_eq!(
-        index["head_full"], serde_json::json!(current.head_full),
+        index["head_full"],
+        serde_json::json!(current.head_full),
         "el indice debe usar el git leido por load_or_build"
     );
     assert_eq!(
-        index["dirty"], serde_json::json!(current.dirty),
+        index["dirty"],
+        serde_json::json!(current.dirty),
         "el indice debe usar el dirty leido por load_or_build"
     );
 }

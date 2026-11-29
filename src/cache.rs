@@ -36,9 +36,12 @@ where
         Err(LupaError::CorruptCache(_)) => remove_index(repo, data_dir)?,
         Err(error) => return Err(error),
     }
-    let card = build()?.redacted();
+    let card = RadarCard {
+        from_cache: false,
+        ..build()?.redacted()
+    };
     let index = index_path(repo, data_dir)?;
-    save(data_dir, &card, &card.facts.git, index)?;
+    save(data_dir, &card, &current, index)?;
     Ok(card)
 }
 
