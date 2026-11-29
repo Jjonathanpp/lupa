@@ -69,7 +69,10 @@ fn fingerprint_changes_when_readme_content_changes_without_commit() {
         .unwrap();
     let after = compute_fingerprint(&repo.path, &after_facts, &head, false).unwrap();
 
-    assert_ne!(before, after, "el contenido del README debe cambiar la huella");
+    assert_ne!(
+        before, after,
+        "el contenido del README debe cambiar la huella"
+    );
 }
 
 #[test]
@@ -84,6 +87,7 @@ fn corrupt_cache_is_rebuilt_without_failing() {
     .unwrap();
     let cached_file = cache
         .path
+        .join("cache")
         .join("radar")
         .join(format!("{}.json", first.fingerprint));
     std::fs::write(&cached_file, "no-es-json").unwrap();
