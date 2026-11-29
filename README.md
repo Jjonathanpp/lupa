@@ -9,10 +9,10 @@ Copiloto local de revisión de código, construido en Rust, pensado para uso dia
 
 ## Estado actual
 
-Código Rust y repo Git locales creados el 2026-11-29. El Radar determinista del hito 1 ya construye una ficha con evidencia a partir de un repo local, la guarda en caché por huella y abre un panel por líneas con el menú [1][2][3][q][r]. La TUI con ratatui no está implementada; las opciones [1][2][3] solo avisan de su hito.
+Código Rust y repo Git locales creados el 2026-11-29. La librería del Radar determinista del hito 1 construye una ficha con evidencia, la redacta, la guarda en caché por huella y valida repo, git y huella antes de reutilizarla; los tests de integración cubren ese flujo. El ejecutable `lupa` solo acepta `--repo` y abre un panel por líneas con el menú [1][2][3][q][r]; [1][2][3] solo avisan de su hito. El despacho de subcomandos (`radar`, `doctor`, ...) queda para el hito 2. La TUI con ratatui no está implementada.
 El blueprint técnico fue generado por el agente `planner` de ECC y está volcado en `docs/plan.md`.
 
-Estado verificado: `cargo test --all-targets` en verde (64 tests), `cargo fmt --all --check` aplicado y `cargo clippy --all-targets -- -D warnings` en verde. El binario git se resuelve a ruta absoluta, todo texto publicable se redacta, las citas y rutas inválidas se descartan y la ficha cacheada solo se reutiliza si coinciden repo, git, contenido y redacción. Los errores de lectura se propagan en vez de producir fichas parciales. La cobertura numérica no está medida porque `cargo llvm-cov` no está instalado. Los commits son locales; todavía no hay push a `origin/main`.
+Estado verificado: `cargo test --all-targets` en verde (64 tests), `cargo fmt --all` aplicado y `cargo fmt --all --check` verificado, y `cargo clippy --all-targets -- -D warnings` en verde. El binario git se resuelve a ruta absoluta, todo texto publicable se redacta, las citas y rutas inválidas se descartan y la ficha cacheada solo se reutiliza si coinciden repo, git, contenido y redacción. Los errores de lectura se propagan en vez de producir fichas parciales. La cobertura numérica no está medida porque `cargo llvm-cov` no está instalado. Los commits están en `main` y el remoto configurado es `origin`.
 
 ## Mapa de notas
 

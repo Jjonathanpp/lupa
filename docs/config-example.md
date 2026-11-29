@@ -1,7 +1,7 @@
 # Configuración de ejemplo — lupa
 
 Ubicación real: `<data_dir>/lupa.toml`, con `data_dir = C:\Users\jonat\AppData\Roaming\lupa`.
-En el hito 1 se lee un cargador mínimo: si el archivo no existe se usan estos defaults.
+En el hito 1 no se lee este archivo: se usan defaults embebidos y el ejecutable solo acepta `--repo`. El cargador mínimo queda para el hito 2.
 
 ```toml
 version = 1
@@ -45,6 +45,6 @@ redact = ["(?i)api[_-]?key\\s*=\\s*\\S+", "(?i)password\\s*=\\s*\\S+"]
 - El endpoint es local: no hay secretos ni APIs remotas.
 - La redacción se aplica antes de construir el dossier y antes de guardar la ficha en caché; la ficha cacheada ya pasó por la redacción central.
 - `store_raw_diff = false` evita guardar el diff crudo en el historial.
-- Un `endpoint` que no sea loopback es error de configuración (código 4).
+- Cuando exista el cargador, un `endpoint` que no sea loopback será error de configuración (código 4).
 
-Las claves de `[git]`, `[ai]` y `[checks]` se guardan pero no se usan en el hito 1.
+Las claves de `[git]`, `[ai]` y `[checks]` son diseño de hitos posteriores: hoy no se leen ni se guardan.

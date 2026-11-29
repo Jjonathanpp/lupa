@@ -1,6 +1,6 @@
 # Backlog — lupa
 
-Estado: S-001 a S-006 y el hardening de caché del hito 1 en `GREEN`; el resto en `Todo`. Prioridad: Alta = hito 1, Media = hito 2-3, Baja = resto.
+Estado: S-001 a S-006 y el hardening de caché del hito 1 en `GREEN`; el resto en `Todo`. «Verde» significa tests, fmt y clippy en verde; el cierre formal del hito sigue pendiente por D-39/D-40 (cobertura y `audit` sin herramientas instaladas). Prioridad: Alta = hito 1, Media = hito 2-3, Baja = resto.
 Todas las incógnitas están cerradas en `docs/decisiones.md`.
 El mapa oficial historia → test → evidencia está en `docs/tdd-evidence.md`.
 

@@ -23,16 +23,16 @@ improvisando durante la implementación: se vuelve a preguntar.
 |---|---|---|
 | D-09 | ¿Bootstrap? | `cargo init --bin --name lupa` dentro del directorio existente; nunca `cargo new`. |
 | D-10 | ¿Dónde está la config? | `<data_dir>/lupa.toml`, con `data_dir = C:\Users\jonat\AppData\Roaming\lupa`. |
-| D-11 | ¿Se lee config en el hito 1? | Sí, cargador mínimo: si el archivo no existe se usan defaults embebidos. El archivo es opcional. |
-| D-12 | ¿Config inválida? | Una línea en stderr y código de salida 4. Sin stack trace. |
+| D-11 | ¿Se lee config en el hito 1? | No. Hoy se usan defaults embebidos y el ejecutable solo acepta `--repo`; no se abre `<data_dir>/lupa.toml`. El cargador mínimo queda para el hito 2. |
+| D-12 | ¿Config inválida? | Diseño para cuando exista el cargador (hito 2): una línea en stderr y código 4, sin stack trace. Hoy no se lee config, así que no hay config que validar. |
 | D-13 | ¿Cómo se sabe que un repo es «conocido»? | Por la existencia de un JSON de caché válido bajo su huella. **No hay `RepoRegistry` separado** en el hito 1. |
-| D-14 | ¿Directorio de datos no escribible? | Degradación: se sigue sin caché y se reporta código 5. Nunca se escribe dentro del repo analizado. |
+| D-14 | ¿Directorio de datos no escribible? | Hoy se propaga el error de I/O y el proceso termina con código 1; no hay degradación sin caché. La degradación con código 5 queda para un hito posterior. Nunca se escribe dentro del repo analizado. |
 
 ## Ficha y extracción
 
 | # | Incógnita | Respuesta |
 |---|---|---|
-| D-15 | ¿Codificación de archivos? | UTF-8. Si un archivo no es UTF-8 válido, se omite ese hecho y se muestra «no lo sé», sin error. |
+| D-15 | ¿Codificación de archivos? | UTF-8. Si una cita no se puede leer como UTF-8, el error se propaga y sale con código 1 (D-46); no se omite en silencio. Los manifiestos se detectan por bytes y no requieren UTF-8. |
 | D-16 | ¿Saltos de línea? | Se normalizan CRLF a `\n` antes de contar líneas. Las citas siguen siendo 1-based. |
 | D-17 | ¿Citas de directorios? | Sin línea: `tests`, no `tests:1`. Las citas de archivo sí llevan `:línea`. |
 | D-18 | ¿Cuántos riesgos? | Máximo 5 en total y hasta 3 del mismo tipo; se trunca por orden de aparición con `+N más`. |
@@ -46,8 +46,8 @@ improvisando durante la implementación: se vuelve a preguntar.
 
 | # | Incógnita | Respuesta |
 |---|---|---|
-| D-24 | ¿Modos? | `radar` imprime y sale; sin subcomando abre el panel; `commits`, `diff` y `review` dicen «no disponible» con código 0; `doctor` solo verifica `git`. |
-| D-25 | ¿Flag desconocido? | Código 4 con una línea de error. |
+| D-24 | ¿Modos? | Diseño de la CLI: `radar` imprime y sale; sin subcomando abre el panel; `commits`, `diff` y `review` dicen «no disponible» con código 0; `doctor` solo verifica `git`. Estado real del hito 1: `main.rs` solo acepta `--repo` y abre el panel; `build_card` y `load_or_build` viven en la librería y se ejercen desde tests. El despacho de subcomandos queda para el hito 2. |
+| D-25 | ¿Flag desconocido? | Diseño para el hito 2: código 4 con una línea de error. Hoy se ignora; `--repo` sin valor usa `.`. |
 | D-26 | ¿Teclas del panel? | Solo `[1]`, `[2]`, `[3]`, `[q]` y `[r]`. Cualquier otra tecla se ignora. Sin flechas en el hito 1. |
 | D-27 | ¿Opciones [1][2][3]? | Mensaje de «disponible en el hito 2/3» por stdout, código 0. No lanzan IA ni tocan el repo. |
 | D-28 | ¿Render? | Por líneas, sin `ratatui`. Se evalúa `ratatui` en el hito 3 solo si el render por líneas no permite navegar archivos/diffs; decisión con ADR nuevo. |
