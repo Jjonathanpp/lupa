@@ -25,6 +25,11 @@ pub fn build_card(repo: &Path, git: &GitProvider) -> Result<RadarCard> {
     })
 }
 
+/// Identidad canonica del repo, usada tambien para validar fichas cacheadas.
+pub(crate) fn repo_id(repo: &Path) -> Result<String> {
+    normalize(repo)
+}
+
 /// La spec pide la ruta canonica normalizada con /, sin el prefijo de Windows
 /// y sin .. ni barras finales.
 fn normalize(repo: &Path) -> Result<String> {

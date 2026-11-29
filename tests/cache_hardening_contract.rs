@@ -234,8 +234,15 @@ fn content_change_with_identical_git_facts_forces_rebuild() {
     })
     .unwrap();
 
-    assert_eq!(rebuild_calls.get(), 1, "se sirvio cache con contenido viejo");
-    assert!(!second.from_cache, "from_cache debe ser false tras recalcular");
+    assert_eq!(
+        rebuild_calls.get(),
+        1,
+        "se sirvio cache con contenido viejo"
+    );
+    assert!(
+        !second.from_cache,
+        "from_cache debe ser false tras recalcular"
+    );
     assert_ne!(second.fingerprint, first_fp);
 }
 
@@ -247,8 +254,7 @@ fn cached_card_must_match_repo_id_and_all_git_facts() {
     let first = build_and_cache(&repo, &git, &cache);
     let path = card_path(&cache.path, &first.fingerprint);
 
-    let mut value: serde_json::Value =
-        serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let mut value: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     value["repo_id"] = serde_json::json!("otro-repo");
     value["facts"]["git"]["branch"] = serde_json::json!("otra-rama");
     value["facts"]["git"]["commit_count"] = serde_json::json!(9999);
@@ -379,7 +385,10 @@ fn unreparable_cache_error_is_propagated_instead_of_rebuilt() {
         lupa::radar::build_card(&repo.path, &git)
     });
 
-    assert!(result.is_err(), "el error de I/O no debe disfrazarse de miss");
+    assert!(
+        result.is_err(),
+        "el error de I/O no debe disfrazarse de miss"
+    );
     assert_eq!(
         calls.get(),
         0,
