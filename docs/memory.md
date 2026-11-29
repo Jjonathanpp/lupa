@@ -12,8 +12,8 @@ IA local con Ollama, modo estricto con citas, sin frontend, sin auto-fix.
 - Repo local `C:/Users/jonat/Documents/rust/lupa` en rama `main`, con `origin = https://github.com/Jjonathanpp/lupa.git`. Commits locales; sin push.
 - `Cargo.toml`, biblioteca `lupa` y stub de `main.rs` presentes. Radar determinista implementado: dominio, extractores, GitProvider, huella y `build_card`.
 - Repo demo fijo en `C:/Users/jonat/Documents/rust/lupa-demo`, rama `feature`, 2 commits.
-- `cargo test --all-targets`: 27 passed, 0 failed. `cargo fmt --all` aplicado. `cargo clippy --all-targets -- -D warnings`: exit 0.
-- Ultimos commits: `31c7c6e` RED, `132a282` GREEN y `d1ed2b5` refactor UNC; `be19cb1` fue el GREEN del hardening anterior.
+- `cargo test --all-targets`: 29 passed, 0 failed. `cargo fmt --all` aplicado. `cargo clippy --all-targets -- -D warnings`: exit 0.
+- Ultimos commits: `0cfa8a9` RED y `0684c79` GREEN del fix de Bearer aislado; antes `31c7c6e`, `132a282`, `d1ed2b5` y `be19cb1`.
 - Seguridad cerrada: git se resuelve a ruta absoluta desde PATH sin el directorio actual; redaccion central en claims, riesgos, rama y subject; citas de manifest con linea inexistente se descartan.
 - `cargo llvm-cov` y `cargo audit` no estan instalados: cobertura NO MEDIDA y auditoria NO EJECUTADA.
 - Blueprint del planner volcado en `docs/plan.md`; MVP y backlog definidos en `docs/mvp.md` y `docs/backlog.md`.
@@ -30,7 +30,7 @@ IA local con Ollama, modo estricto con citas, sin frontend, sin auto-fix.
 
 ## Proximo paso exacto
 
-Cerrar la re-revision de seguridad y Rust sobre `d1ed2b5` (en curso). Si no hay hallazgos, ejecutar el Ciclo TDD #2 de `docs/tasks.md`: tests de cache
+La re-revision de seguridad encontro un HIGH de Bearer aislado y ya esta cerrado en `0684c79`; queda pendiente la re-revision de Rust. Despues ejecutar el Ciclo TDD #2 de `docs/tasks.md`: tests de cache
 `second_visit_uses_cache_without_reextracting` y
 `fingerprint_changes_when_readme_content_changes_without_commit`, ROJO primero
 y caché en `<data_dir>/cache/radar/<fingerprint>.json`. Después, panel por

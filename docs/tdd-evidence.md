@@ -21,6 +21,7 @@ Los nombres de test por historia están en `docs/backlog.md`.
 | Hardening A-1/M-1/M-2/M-3/B-1 | 8 targets de regresión | `facts_contract`, `evidence_contract`, `fingerprint_contract`, `repo_id_contract`, `git_subdir_contract`, `git_status_contract`, `redaction_contract` y `--lib is_valid_claim...` salieron exit 1 por los defectos buscados: orden `["a.txt", "B.txt"]`, cita inexistente `.github/workflows/ci.yml:1`, `missing.txt` considerado seguro, ruta `sub/..` sin canonizar, `npm start` sin script, secreto `sk-test-123` en la ficha y funciones `is_valid_claim`/`resolve_binary` ausentes. | `cargo test --all-targets` salió exit 0: 20 passed, 0 failed. | `cargo fmt --all` aplicado; `cargo clippy --all-targets -- -D warnings` salió exit 0. | GREEN |
 | Seguridad A-1 (seguimiento) | `git_binary_is_resolved_to_absolute_path`, `secret_in_git_subject_and_branch_is_redacted_in_card_json`, `empty_manifest_does_not_keep_an_invalid_line_reference`, `redacts_compound_keys_bearer_and_quoted_values` | `cargo test --no-fail-fast --test git_binary_contract --test redaction_contract --test facts_contract` salió exit 1: `binario no absoluto: git`; subject `fix: password=sk-test-123` y branch `feature/api-key=sk-test-999` en el JSON; `ManifestInfo { path: "Cargo.toml", line: 1 }` con archivo vacío; `password: [REDACTED] abc123`. | Tras separar el GREEN previo en `be19cb1` y fijar RED en `31c7c6e`, `cargo test --all-targets` salió exit 0: 26 passed, 0 failed. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `132a282`. | GREEN |
 | Refactor UNC | `normalize_text_handles_unc_and_trailing_slash` | `cargo test --lib radar::tests::normalize_text_handles_unc_and_trailing_slash` salió exit 1 con `not yet implemented`. | `cargo test --all-targets` salió exit 0: 27 passed, 0 failed. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `d1ed2b5`. | GREEN |
+| Seguridad A-1 (Bearer aislado) | `redacts_isolated_bearer_value`, `isolated_bearer_in_git_facts_is_redacted_in_card_json` | `cargo test --lib redaction::tests::redacts_isolated_bearer_value` salió exit 1: `Authorization: sk-live-SECRETVALUE[REDACTED]`; el contrato JSON mostró `feature/sk-branch-777[REDACTED]` y `fix: sk-subject-888[REDACTED]`. | `cargo test --all-targets` salió exit 0: 29 passed, 0 failed. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `0684c79`. | GREEN |
 | S-005 | `second_visit_uses_cache_without_reextracting` | No ejecutado | No ejecutado | No ejecutado | No iniciada |
 | S-006 | `startup_panel_shows_radar_and_unavailable_menu_message` | No ejecutado | No ejecutado | No ejecutado | No iniciada |
 
@@ -33,6 +34,8 @@ Los nombres de test por historia están en `docs/backlog.md`.
 5. `31c7c6e test: reproducers for security hardening follow-up` — RED del seguimiento de seguridad.
 6. `132a282 fix: resolve git binary safely and redact every published field` — GREEN del seguimiento.
 7. `d1ed2b5 refactor: normalize windows UNC repo ids` — refactor final; suite en verde (27 tests).
+8. `0cfa8a9 test: reproducers for isolated bearer secret leak` — RED del hallazgo HIGH de re-revisión.
+9. `0684c79 fix: redact isolated bearer values with per-pattern replacement` — GREEN; suite en verde (29 tests).
 
 ## Garantías cubiertas por los tests en verde
 
