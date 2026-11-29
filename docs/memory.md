@@ -9,9 +9,12 @@ IA local con Ollama, modo estricto con citas, sin frontend, sin auto-fix.
 
 ## Estado al 2026-11-29
 
-- Solo documentos .md creados. No hay `Cargo.toml`, ni codigo, ni repo git inicializado.
-- Blueprint del planner volcado en `docs/plan.md`.
-- MVP y backlog definidos en `docs/mvp.md` y `docs/backlog.md`.
+- Repo local `C:/Users/jonat/Documents/rust/lupa` en rama `main`, con `origin = https://github.com/Jjonathanpp/lupa.git`. Commits locales; sin push.
+- `Cargo.toml`, biblioteca `lupa` y stub de `main.rs` presentes. Radar determinista implementado: dominio, extractores, GitProvider, huella y `build_card`.
+- Repo demo fijo en `C:/Users/jonat/Documents/rust/lupa-demo`, rama `feature`, 2 commits.
+- `cargo test --all-targets`: 20 passed, 0 failed. `cargo fmt --all` aplicado. `cargo clippy --all-targets -- -D warnings`: exit 0.
+- `cargo llvm-cov` y `cargo audit` no estan instalados: cobertura NO MEDIDA y auditoria NO EJECUTADA.
+- Blueprint del planner volcado en `docs/plan.md`; MVP y backlog definidos en `docs/mvp.md` y `docs/backlog.md`.
 
 ## Decisiones fijas
 
@@ -25,8 +28,11 @@ IA local con Ollama, modo estricto con citas, sin frontend, sin auto-fix.
 
 ## Proximo paso exacto
 
-Ejecutar el Ciclo TDD #1 de `docs/tasks.md`: crear repo demo, escribir
-`tests/integration/radar_deterministic.rs`, dejarlo en ROJO y hacer el checkpoint.
+Ejecutar el Ciclo TDD #2 de `docs/tasks.md`: tests de cache
+`second_visit_uses_cache_without_reextracting` y
+`fingerprint_changes_when_readme_content_changes_without_commit`, ROJO primero
+y caché en `<data_dir>/cache/radar/<fingerprint>.json`. Después, panel por
+lineas con [1][2][3][q][r] y mensajes de no disponible.
 
 ## Convenciones
 

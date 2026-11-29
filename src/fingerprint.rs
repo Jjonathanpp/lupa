@@ -1,8 +1,17 @@
 use crate::domain::RepoFacts;
 use crate::errors::Result;
-use crate::evidence::hex;
+use crate::evidence::{hex, is_safe, root_file};
 use sha2::{Digest, Sha256};
 use std::path::Path;
+
+const README: &[&str] = &["README", "README.md", "README.txt", "README.rst"];
+const LICENSE: &[&str] = &[
+    "LICENSE",
+    "LICENSE.txt",
+    "LICENSE.md",
+    "COPYING",
+    "COPYING.txt",
+];
 
 pub fn compute_fingerprint(
     repo: &Path,
@@ -17,11 +26,10 @@ pub fn compute_fingerprint(
         .chain(facts.languages.iter().flat_map(evidence_paths))
         .chain(facts.license.iter().flat_map(evidence_paths))
         .chain(facts.entry_points.iter().flat_map(evidence_paths))
-        .chain(facts.start_commands.iter().flat_map(evidence_paths))
         .chain(facts.ci_detected.iter().flat_map(evidence_paths))
         .collect();
-    for prefix in ["README", "LICENSE"] {
-        if let Some(name) = root_named(repo, prefix) {
+    for candidates in [README, LICENSE] {
+        if let Some(name) = root_file(repo, candidates) {
             paths.push(name);
         }
     }
@@ -36,7 +44,14 @@ pub fn compute_fingerprint(
     hasher.update(if dirty { b"1" } else { b"0" });
     hasher.update([0u8]);
     for path in paths {
-        let content = std::fs::read(repo.join(&path)).unwrap_or_default();
+        if !is_safe(repo, &path) {
+            continue;
+        }
+        let full = repo.join(&path);
+        if !full.is_file() {
+            continue;
+        }
+        let content = std::fs::read(&full)?;
         let mut file_hasher = Sha256::new();
         file_hasher.update(path.as_bytes());
         file_hasher.update([0u8]);
@@ -48,17 +63,4 @@ pub fn compute_fingerprint(
 
 fn evidence_paths(claim: &crate::domain::Claim) -> impl Iterator<Item = String> + '_ {
     claim.evidence.iter().map(|item| item.path.clone())
-}
-
-fn root_named(repo: &Path, prefix: &str) -> Option<String> {
-    std::fs::read_dir(repo)
-        .ok()?
-        .filter_map(|entry| entry.ok())
-        .filter_map(|entry| {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            name.to_ascii_lowercase()
-                .starts_with(prefix)
-                .then_some(name)
-        })
-        .min()
 }

@@ -50,8 +50,7 @@ fn npm_start_default_requires_package_json_start_script() {
         .unwrap();
     assert!(facts.start_commands.iter().any(|c| {
         c.text == "npm start"
-            && c
-                .evidence
+            && c.evidence
                 .iter()
                 .any(|e| e.path == "package.json" && e.line == Some(1))
     }));
@@ -78,7 +77,11 @@ fn extract_discards_claims_with_invalid_citations() {
         .collect();
 
     for item in claims {
-        assert!(!item.evidence.is_empty(), "claim sin evidencia: {}", item.text);
+        assert!(
+            !item.evidence.is_empty(),
+            "claim sin evidencia: {}",
+            item.text
+        );
         for evidence in &item.evidence {
             assert!(
                 lupa::evidence::is_safe(&repo.path, &evidence.path),

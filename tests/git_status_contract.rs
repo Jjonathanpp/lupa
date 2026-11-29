@@ -34,7 +34,10 @@ fn status_uses_common_flags_and_surfaces_failures() {
         "color.ui=false",
         "core.quotepath=false",
     ] {
-        assert!(status_line.contains(flag), "falta '{flag}' en: {status_line}");
+        assert!(
+            status_line.contains(flag),
+            "falta '{flag}' en: {status_line}"
+        );
     }
 
     std::env::set_var("LUPA_FAKE_FAIL_ON", "status");

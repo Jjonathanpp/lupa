@@ -3,6 +3,7 @@ use crate::errors::Result;
 use crate::evidence::read_text;
 use crate::facts::manifest::ManifestFacts;
 use crate::facts::walk;
+use crate::redaction::redact;
 use std::path::Path;
 
 const MARKERS: &[&str] = &["TODO", "FIXME", "HACK", "XXX"];
@@ -19,7 +20,7 @@ fn risk(
 ) -> RiskFacts {
     RiskFacts {
         kind,
-        message,
+        message: redact(&message),
         severity,
         evidence: vec![EvidenceRef {
             path: path.to_string(),
@@ -76,8 +77,7 @@ pub fn detect(repo: &Path, manifests: &ManifestFacts) -> Result<Vec<RiskFacts>> 
         ("package.json", "package-lock.json"),
         ("go.mod", "go.sum"),
     ] {
-        if manifests.manifests.iter().any(|item| item.path == manifest)
-            && !repo.join(lock).exists()
+        if manifests.manifests.iter().any(|item| item.path == manifest) && !repo.join(lock).exists()
         {
             found.push(risk(
                 RiskKind::MissingLockfile,

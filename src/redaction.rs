@@ -1,0 +1,44 @@
+use regex::Regex;
+use std::sync::OnceLock;
+
+// Patrones fijos de la política de privacidad (docs/config-example.md).
+// La redacción se aplica al construir cada Claim y cada RiskFacts, antes de
+// mostrar la ficha o guardarla en caché.
+const PATTERNS: &[&str] = &[
+    r"(?i)(api[_-]?key)(\s*[:=]\s*|\s+)(\S+)",
+    r"(?i)(password|passwd|pwd)(\s*[:=]\s*|\s+)(\S+)",
+    r"(?i)(token|secret)(\s*[:=]\s*|\s+)(\S+)",
+];
+
+fn patterns() -> &'static [Regex] {
+    static CACHE: OnceLock<Vec<Regex>> = OnceLock::new();
+    CACHE.get_or_init(|| {
+        PATTERNS
+            .iter()
+            .map(|pattern| Regex::new(pattern).expect("patrón de redacción fijo y válido"))
+            .collect()
+    })
+}
+
+pub fn redact(text: &str) -> String {
+    patterns()
+        .iter()
+        .fold(text.to_string(), |current, pattern| {
+            pattern.replace_all(&current, "$1$2[REDACTED]").into_owned()
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn redacts_api_key_password_and_token_values() {
+        assert_eq!(
+            redact("cargo run -- --api-key sk-test-123"),
+            "cargo run -- --api-key [REDACTED]"
+        );
+        assert_eq!(redact("password=abc123"), "password=[REDACTED]");
+        assert_eq!(redact("token: xyz"), "token: [REDACTED]");
+    }
+}

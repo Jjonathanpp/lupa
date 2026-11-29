@@ -18,8 +18,10 @@ fn cited(path: &str) -> Claim {
 fn fingerprint_ignores_files_only_cited_by_non_spec_claims() {
     let repo = TempRepo::new();
     repo.write("notes.txt", "uno\n");
-    let mut facts = RepoFacts::default();
-    facts.start_commands = vec![cited("notes.txt")];
+    let facts = RepoFacts {
+        start_commands: vec![cited("notes.txt")],
+        ..Default::default()
+    };
 
     let before = compute_fingerprint(&repo.path, &facts, "abc", false).unwrap();
     repo.write("notes.txt", "dos\n");
@@ -44,12 +46,14 @@ fn fingerprint_ignores_readme_prefixed_decoy_files() {
 #[test]
 fn fingerprint_skips_missing_spec_paths_instead_of_hashing_empty() {
     let repo = TempRepo::new();
-    let mut facts = RepoFacts::default();
-    facts.manifests = vec![ManifestInfo {
-        path: "Cargo.toml".to_string(),
-        kind: "manifest".to_string(),
-        line: 1,
-    }];
+    let facts = RepoFacts {
+        manifests: vec![ManifestInfo {
+            path: "Cargo.toml".to_string(),
+            kind: "manifest".to_string(),
+            line: 1,
+        }],
+        ..Default::default()
+    };
 
     let with_missing = compute_fingerprint(&repo.path, &facts, "abc", false).unwrap();
     let empty = compute_fingerprint(&repo.path, &RepoFacts::default(), "abc", false).unwrap();

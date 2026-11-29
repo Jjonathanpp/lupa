@@ -9,8 +9,10 @@ Copiloto local de revisión de código, construido en Rust, pensado para uso dia
 
 ## Estado actual
 
-Notas iniciales creadas el 2026-11-29. **Todavía no hay código ni repo git.**
+Código Rust y repo Git locales creados el 2026-11-29. El Radar determinista del hito 1 ya construye una ficha con evidencia a partir de un repo local; la caché y la TUI aún no están implementadas.
 El blueprint técnico fue generado por el agente `planner` de ECC y está volcado en `docs/plan.md`.
+
+Estado verificado: `cargo test --all-targets` en verde (20 tests), `cargo fmt --all` aplicado y `cargo clippy --all-targets -- -D warnings` en verde. La cobertura numérica no está medida porque `cargo llvm-cov` no está instalado. Los commits son locales; todavía no hay push a `origin/main`.
 
 ## Mapa de notas
 

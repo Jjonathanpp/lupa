@@ -4,7 +4,13 @@ use crate::evidence::claim;
 use std::path::Path;
 
 const EXCLUDED_DIRS: &[&str] = &[
-    ".git", "target", "node_modules", "dist", "build", ".venv", "vendor",
+    ".git",
+    "target",
+    "node_modules",
+    "dist",
+    "build",
+    ".venv",
+    "vendor",
 ];
 const EXCLUDED_EXT: &[&str] = &["exe", "dll", "pdb", "png", "jpg"];
 
@@ -21,30 +27,41 @@ fn walk_paths(repo: &Path, relative: &str, depth: usize, dirs_only: bool) -> Vec
         Ok(entries) => entries,
         Err(_) => return Vec::new(),
     };
-    entries
+    let mut names: Vec<(String, std::fs::FileType)> = entries
         .filter_map(|entry| entry.ok())
-        .flat_map(|entry| {
-            let name = entry.file_name().to_string_lossy().into_owned();
+        .filter_map(|entry| {
+            entry
+                .file_type()
+                .ok()
+                .map(|kind| (entry.file_name().to_string_lossy().into_owned(), kind))
+        })
+        .collect();
+    names.sort_by(|a, b| a.0.cmp(&b.0));
+
+    names
+        .into_iter()
+        .flat_map(|(name, kind)| {
+            if kind.is_symlink() {
+                return Vec::new();
+            }
             let child = if relative.is_empty() {
                 name.clone()
             } else {
                 format!("{relative}/{name}")
             };
-            match entry.metadata() {
-                Ok(meta) if meta.is_symlink() => Vec::new(),
-                Ok(meta) if meta.is_dir() => {
-                    if EXCLUDED_DIRS.contains(&name.as_str()) {
-                        Vec::new()
-                    } else if dirs_only {
-                        let nested = walk_paths(repo, &child, depth - 1, true);
-                        std::iter::once(child).chain(nested).collect()
-                    } else {
-                        walk_paths(repo, &child, depth - 1, false)
-                    }
+            if kind.is_dir() {
+                if EXCLUDED_DIRS.contains(&name.as_str()) {
+                    Vec::new()
+                } else if dirs_only {
+                    let nested = walk_paths(repo, &child, depth - 1, true);
+                    std::iter::once(child).chain(nested).collect()
+                } else {
+                    walk_paths(repo, &child, depth - 1, false)
                 }
-                Ok(_) if dirs_only => Vec::new(),
-                Ok(_) => vec![child],
-                Err(_) => Vec::new(),
+            } else if dirs_only {
+                Vec::new()
+            } else {
+                vec![child]
             }
         })
         .collect()

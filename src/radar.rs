@@ -25,8 +25,13 @@ pub fn build_card(repo: &Path, git: &GitProvider) -> Result<RadarCard> {
     })
 }
 
+/// La spec pide la ruta canonica normalizada con /, sin el prefijo de Windows
+/// y sin .. ni barras finales.
 fn normalize(repo: &Path) -> String {
-    repo.to_string_lossy()
+    let canonical = repo.canonicalize().unwrap_or_else(|_| repo.to_path_buf());
+    let lossy = canonical.to_string_lossy();
+    let stripped = lossy.strip_prefix("\\\\?\\").unwrap_or(lossy.as_ref());
+    stripped
         .replace('\\', "/")
         .trim_end_matches('/')
         .to_string()
