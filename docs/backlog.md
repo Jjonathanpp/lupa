@@ -1,6 +1,6 @@
 # Backlog — lupa
 
-Estado: S-001 a S-006 en `GREEN`; el resto en `Todo`. Prioridad: Alta = hito 1, Media = hito 2-3, Baja = resto.
+Estado: S-001 a S-006 y el hardening de caché del hito 1 en `GREEN`; el resto en `Todo`. Prioridad: Alta = hito 1, Media = hito 2-3, Baja = resto.
 Todas las incógnitas están cerradas en `docs/decisiones.md`.
 El mapa oficial historia → test → evidencia está en `docs/tdd-evidence.md`.
 
@@ -16,6 +16,8 @@ El mapa oficial historia → test → evidencia está en `docs/tdd-evidence.md`.
 | S-006 | Panel Radar con menú [1][2][3] | Alta | 1 | `startup_panel_shows_radar_and_unavailable_menu_message` | GREEN |
 
 S-001 y S-003 comparten test: ambas se validan en la misma ficha. Está declarado.
+
+Hardening adicional del hito 1: `cache_hardening_contract` cubre traversal del fingerprint, recálculo de huella, identidad del repo, GitFacts completos, redacción en la frontera, mensajes sin eco y errores de I/O irreparables. RED `c6f00cd`, GREEN `fd8748b`.
 
 ## EPIC-2 — Explicación con IA local y estricta
 

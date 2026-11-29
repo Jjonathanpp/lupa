@@ -29,6 +29,7 @@ Los nombres de test por historia están en `docs/backlog.md`.
 | Hardening LOW (git.com y repo_id) | `git_binary_is_resolved_from_com_extension_in_path`, `normalize_rejects_paths_that_cannot_be_canonicalized` | `cargo test --all-targets` salió exit 1: `no method named is_err found for struct String`; `cargo test --test git_binary_contract git_binary_is_resolved_from_com_extension_in_path` salió exit 1: `debe encontrar git.com en PATH: InvalidConfig("no se encontro git en PATH")`. | `cargo test --all-targets` salió exit 0 con los dos tests en verde. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` exit 0; commit `d09fa65`. | GREEN |
 | S-005 | `second_visit_uses_cache_without_reextracting` | `cargo test --test cache_contract` salió exit 1 con `error[E0433]: cannot find cache in lupa` (módulo inexistente). | `cargo test --all-targets` salió exit 0: 41 passed, 0 failed. | `cargo fmt --all --check` y `cargo clippy --all-targets -- -D warnings` exit 0; commit `4177b8d`. | GREEN |
 | S-006 | `startup_panel_shows_radar_and_unavailable_menu_message` | `cargo test --test panel_contract -- --nocapture` salió exit 1 con `error[E0432]: unresolved import lupa::panel` (módulo ausente). | `cargo test --all-targets` salió exit 0: 48 passed, 0 failed; los 5 tests de `panel_contract` en verde. | `cargo fmt --all --check` y `cargo clippy --all-targets -- -D warnings` exit 0; commit `76c2f90`. | GREEN |
+| Hardening de caché (traversal, invalidación, identidad, redacción e I/O) | 8 tests de `cache_hardening_contract` más 1 test unitario de `safe_card_path` | `cargo test --test cache_hardening_contract -- --nocapture` salió exit 1 con 8 failures por assertion: firmas `../../escape` y absolutas aceptadas, ficha de otro repo servida, cambio de contenido ignorado, secretos `sk-claim-111`/`sk-risk-222`/`sk-branch-333`/`sk-note-444` publicados, eco de `sk-index-777` en el error y extracción pese a índice no reparable. El primer intento de RED se descartó por un error de compilación en un test de Windows; se sustituyó por un caso multiplataforma antes de fijar el checkpoint. | `cargo test --test cache_hardening_contract -- --nocapture` salió exit 0: 8 passed, 0 failed. `cargo test --all-targets` salió exit 0: 57 passed, 0 failed. | `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings` y `cargo test --all-targets` con exit 0; commit `fd8748b`. | GREEN |
 
 ## Checkpoints Git verificados
 
@@ -55,6 +56,8 @@ Los nombres de test por historia están en `docs/backlog.md`.
 21. `4177b8d fix: cache radar cards by fingerprint with cheap invalidation` — GREEN de S-005; suite en verde (41 tests).
 22. `1f71153 test: reproducer for hito 1 line panel` — RED de S-006; fallo `error[E0432]: unresolved import lupa::panel`.
 23. `76c2f90 feat: add hito 1 line panel with unavailable menu messages` — GREEN de S-006; suite en verde (48 tests).
+24. `c6f00cd test: reproducers for cache hardening boundary` — RED válido de los 8 contratos de caché; todos fallaron por assertion.
+25. `fd8748b fix: harden radar cache boundary and central redaction` — GREEN del hardening; suite en verde (57 tests).
 
 ## Re-revisión de seguridad sobre `8c65cbe`
 
@@ -78,7 +81,7 @@ Los dos hallazgos LOW que quedaban (`git.com` en `PATHEXT` y el fallback insegur
 - `GitProvider::new` acepta subdirectorios del worktree; `status` usa los flags comunes, falla si git falla y trata la salida como bytes; los errores de refs inválidas no ecoan la ref; el binario git se resuelve a ruta absoluta desde entradas absolutas de `PATH`, sin usar el directorio actual, y `LUPA_GIT_BIN` admite nombre simple o ruta absoluta.
 - Los manifiestos con número de línea inexistente se descartan; la licencia también se detecta en `package.json`; los lockfiles no UTF-8 siguen contando como evidencia.
 - `repo_id` también normaliza rutas UNC de Windows a `//server/share`.
-- La caché guarda la ficha en `<data_dir>/cache/radar/<fingerprint>.json` con un índice por repo; la segunda visita no vuelve a extraer, un cambio de contenido sin cambiar HEAD altera la huella y una ficha corrupta se recalcula sin fallar.
+- La caché guarda la ficha en `<data_dir>/cache/radar/<fingerprint>.json` con un índice por repo; la segunda visita no vuelve a extraer. Antes de servir valida que el fingerprint sea 64 hex minúsculas, que la ruta quede dentro de `cache/radar`, que `repo_id` y todos los `GitFacts` coincidan, que la huella recalculada sea igual y que la ficha esté redactada; si el contenido cambió, recalcula. Los JSON inválidos producen mensajes fijos sin eco del contenido y un error de I/O no reparable se propaga sin extraer.
 - El panel del hito 1 muestra la ficha y el menú `[1][2][3][q][r]`; `[1][2][3]` imprimen el mensaje de hito y salen con código 0, `[q]` sale con código 0, `[r]` redibuja y sigue esperando tecla, y cualquier otra tecla se ignora. Ninguna opción lanza IA ni toca el repo.
 
 ## Huecos conocidos
