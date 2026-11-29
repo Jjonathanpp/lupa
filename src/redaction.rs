@@ -74,6 +74,25 @@ mod tests {
     }
 
     #[test]
+    fn redacts_quoted_bearer_value_without_leaking_fragment() {
+        assert_eq!(redact("Bearer \"abc def\""), "[REDACTED]");
+        assert_eq!(
+            redact("authorization: Bearer 'abc def'"),
+            "authorization: [REDACTED]"
+        );
+    }
+
+    #[test]
+    fn leaves_normal_language_mentions_of_keywords_untouched() {
+        assert_eq!(redact("fix token refresh race"), "fix token refresh race");
+        assert_eq!(
+            redact("fix: password policy updated"),
+            "fix: password policy updated"
+        );
+        assert_eq!(redact("secret sharing scheme"), "secret sharing scheme");
+    }
+
+    #[test]
     fn leaves_text_without_secrets_untouched() {
         assert_eq!(redact("cargo run"), "cargo run");
     }
