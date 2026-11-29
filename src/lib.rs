@@ -5,5 +5,6 @@ pub mod evidence;
 pub mod facts;
 pub mod fingerprint;
 pub mod git;
+pub mod panel;
 pub mod radar;
 pub mod redaction;

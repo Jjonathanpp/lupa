@@ -53,7 +53,11 @@ fn number_keys_print_unavailable_messages_and_exit_zero_without_effects() {
     for (key, expected) in cases {
         let (stdout, result) = stdout_for(key);
 
-        assert_eq!(stdout, format!("{expected}\n"), "stdout de la tecla {key:?}");
+        assert_eq!(
+            stdout,
+            format!("{expected}\n"),
+            "stdout de la tecla {key:?}"
+        );
         assert_eq!(result.exit_code, Some(0), "código de la tecla {key:?}");
         assert!(!result.redraw, "la tecla {key:?} no debe redibujar");
         assert!(
