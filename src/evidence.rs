@@ -24,14 +24,12 @@ pub fn render(reference: &EvidenceRef) -> String {
 
 /// Devuelve el primer nombre de la raiz que coincide exactamente (sin importar
 /// mayusculas) con uno de los candidatos. No acepta prefijos como README.cache.
-pub fn root_file(repo: &Path, candidates: &[&str]) -> Option<String> {
-    let entries = std::fs::read_dir(repo).ok()?;
+pub fn root_file(repo: &Path, candidates: &[&str]) -> Result<Option<String>> {
+    let entries = std::fs::read_dir(repo)?;
     let mut found: Vec<(usize, String)> = Vec::new();
-    for entry in entries.filter_map(|entry| entry.ok()) {
-        let Ok(kind) = entry.file_type() else {
-            continue;
-        };
-        if !kind.is_file() {
+    for entry in entries {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
             continue;
         }
         let name = entry.file_name().to_string_lossy().into_owned();
@@ -43,7 +41,7 @@ pub fn root_file(repo: &Path, candidates: &[&str]) -> Option<String> {
         }
     }
     found.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-    found.into_iter().next().map(|(_, name)| name)
+    Ok(found.into_iter().next().map(|(_, name)| name))
 }
 
 /// Una cita es segura solo si la ruta es relativa, no traversa y ambos extremos
@@ -112,9 +110,7 @@ pub fn hex(bytes: &[u8]) -> String {
 
 pub fn read_text(repo: &Path, relative: &str) -> Result<String> {
     if !is_safe(repo, relative) {
-        return Err(LupaError::InvalidRepo(format!(
-            "cita no verificable: {relative}"
-        )));
+        return Err(LupaError::InvalidRepo("cita no verificable".to_string()));
     }
     let bytes = std::fs::read(repo.join(relative))?;
     Ok(String::from_utf8(bytes)?)

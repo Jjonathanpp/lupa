@@ -24,7 +24,7 @@ fn is_ci_file(path: &str) -> bool {
 }
 
 pub fn detect(repo: &Path) -> Result<(Vec<Claim>, Vec<Claim>)> {
-    let files = walk::files(repo, 4, 40);
+    let files = walk::files(repo, 4, 40)?;
     let mut tests = Vec::new();
     if repo.join("tests").is_dir() {
         tests.push(claim("tests", "tests", None));

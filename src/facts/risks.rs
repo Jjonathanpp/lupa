@@ -30,7 +30,7 @@ fn risk(
 }
 
 pub fn detect(repo: &Path, manifests: &ManifestFacts) -> Result<Vec<RiskFacts>> {
-    let files = walk::files(repo, 4, 40);
+    let files = walk::files(repo, 4, 40)?;
     let mut found: Vec<RiskFacts> = Vec::new();
 
     for path in &files {

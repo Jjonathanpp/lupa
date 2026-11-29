@@ -19,7 +19,7 @@ const EXACT: &[&str] = &[
 ];
 
 pub fn detect(repo: &Path) -> Result<Vec<Claim>> {
-    let all = walk::files(repo, 4, 40);
+    let all = walk::files(repo, 4, 40)?;
     let mut paths: Vec<String> = EXACT
         .iter()
         .filter(|path| repo.join(path).is_file())

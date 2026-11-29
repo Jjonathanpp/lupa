@@ -11,7 +11,7 @@ fn walk_outputs_are_sorted_and_truncation_is_stable() {
         files_repo.write(name, "x\n");
     }
     assert_eq!(
-        lupa::facts::files(&files_repo.path, 4, 2),
+        lupa::facts::files(&files_repo.path, 4, 2).unwrap(),
         vec!["B.txt".to_string(), "Z.txt".to_string()]
     );
 

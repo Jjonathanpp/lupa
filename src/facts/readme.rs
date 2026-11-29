@@ -28,7 +28,7 @@ fn has_start_script(repo: &Path) -> bool {
 
 pub fn start_commands(repo: &Path, manifests: &ManifestFacts) -> Result<Vec<Claim>> {
     let mut found = Vec::new();
-    if let Some(name) = root_file(repo, READMES) {
+    if let Some(name) = root_file(repo, READMES)? {
         let text = read_text(repo, &name)?;
         for (index, line) in text.lines().enumerate() {
             let trimmed = line.trim_start();

@@ -16,7 +16,7 @@ pub fn detect(repo: &Path, manifests: &ManifestFacts) -> Result<Option<Claim>> {
     if let Some(license) = manifests.license.clone() {
         return Ok(Some(license));
     }
-    let Some(name) = root_file(repo, CANDIDATES) else {
+    let Some(name) = root_file(repo, CANDIDATES)? else {
         return Ok(None);
     };
     let text = read_text(repo, &name)?;

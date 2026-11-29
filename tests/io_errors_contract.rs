@@ -18,7 +18,10 @@ fn fact_extraction_propagates_an_unreadable_root() {
 
     let result = FactExtractor::new(&repo).extract(&GitFacts::default());
 
-    assert!(result.is_err(), "un repo ilegible no debe producir una ficha vacia");
+    assert!(
+        result.is_err(),
+        "un repo ilegible no debe producir una ficha vacia"
+    );
 }
 
 #[test]
@@ -28,7 +31,10 @@ fn fingerprint_propagates_an_unreadable_root() {
 
     let result = compute_fingerprint(&repo, &RepoFacts::default(), "abc", false);
 
-    assert!(result.is_err(), "la huella no debe calcularse sin poder leer la raiz");
+    assert!(
+        result.is_err(),
+        "la huella no debe calcularse sin poder leer la raiz"
+    );
 }
 
 #[test]
@@ -46,7 +52,10 @@ fn fingerprint_propagates_a_spec_path_that_cannot_be_read() {
 
     let result = compute_fingerprint(&repo.path, &facts, "abc", false);
 
-    assert!(result.is_err(), "un manifest citado ilegible no debe omitirse");
+    assert!(
+        result.is_err(),
+        "un manifest citado ilegible no debe omitirse"
+    );
 }
 
 #[test]

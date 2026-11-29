@@ -1,5 +1,5 @@
 use crate::domain::RepoFacts;
-use crate::errors::Result;
+use crate::errors::{LupaError, Result};
 use crate::evidence::{hex, is_safe, root_file};
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -29,7 +29,7 @@ pub fn compute_fingerprint(
         .chain(facts.ci_detected.iter().flat_map(evidence_paths))
         .collect();
     for candidates in [README, LICENSE] {
-        if let Some(name) = root_file(repo, candidates) {
+        if let Some(name) = root_file(repo, candidates)? {
             paths.push(name);
         }
     }
@@ -48,8 +48,8 @@ pub fn compute_fingerprint(
             continue;
         }
         let full = repo.join(&path);
-        if !full.is_file() {
-            continue;
+        if !std::fs::metadata(&full)?.is_file() {
+            return Err(LupaError::InvalidRepo("evidencia no legible".to_string()));
         }
         let content = std::fs::read(&full)?;
         let mut file_hasher = Sha256::new();
