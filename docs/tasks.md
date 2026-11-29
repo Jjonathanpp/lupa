@@ -117,10 +117,12 @@ REFACTOR:
 
 ## 4. Ciclo TDD #2 — caché (S-005)
 
-- [ ] Test `second_visit_uses_cache_without_reextracting`: primera visita extrae,
+- [x] Test `second_visit_uses_cache_without_reextracting`: primera visita extrae,
   segunda visita lee JSON con `from_cache = true` y cero llamadas al extractor.
-- [ ] Test `fingerprint_changes_when_readme_content_changes_without_commit`.
-- [ ] Checkpoint: `feat: cache radar card by content fingerprint`.
+- [x] Test `fingerprint_changes_when_readme_content_changes_without_commit`.
+- [x] Test `corrupt_cache_is_rebuilt_without_failing`: una ficha corrupta se recalcula.
+- [x] Checkpoint RED: `test: reproducers for radar cache and content fingerprint` (`69ca22f`).
+- [x] Checkpoint GREEN: `fix: cache radar cards by fingerprint with cheap invalidation` (`4177b8d`).
 
 ## 5. Cierre del hito
 

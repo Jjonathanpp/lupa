@@ -1,6 +1,6 @@
 # Backlog — lupa
 
-Estado: S-001 a S-004 en `GREEN`; el resto en `Todo`. Prioridad: Alta = hito 1, Media = hito 2-3, Baja = resto.
+Estado: S-001 a S-005 en `GREEN`; el resto en `Todo`. Prioridad: Alta = hito 1, Media = hito 2-3, Baja = resto.
 Todas las incógnitas están cerradas en `docs/decisiones.md`.
 El mapa oficial historia → test → evidencia está en `docs/tdd-evidence.md`.
 
@@ -12,7 +12,7 @@ El mapa oficial historia → test → evidencia está en `docs/tdd-evidence.md`.
 | S-002 | Extraer hechos de git: rama, HEAD, commits, dirty | Alta | 1 | `radar_card_includes_git_facts` | GREEN |
 | S-003 | Inferir comandos de arranque desde README y manifiestos | Alta | 1 | `radar_card_detects_rust_manifest_license_entrypoint_and_start_commands` | GREEN |
 | S-004 | Detectar tests, CI y riesgos simples (TODO, grandes, lockfile) | Alta | 1 | `radar_card_detects_tests_ci_and_simple_risks` | GREEN |
-| S-005 | Calcular huella del repo y cachear la ficha | Alta | 1 | `second_visit_uses_cache_without_reextracting` | Todo |
+| S-005 | Calcular huella del repo y cachear la ficha | Alta | 1 | `second_visit_uses_cache_without_reextracting` | GREEN |
 | S-006 | Panel Radar con menú [1][2][3] | Alta | 1 | `startup_panel_shows_radar_and_unavailable_menu_message` | Todo |
 
 S-001 y S-003 comparten test: ambas se validan en la misma ficha. Está declarado.

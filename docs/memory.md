@@ -10,11 +10,11 @@ IA local con Ollama, modo estricto con citas, sin frontend, sin auto-fix.
 ## Estado al 2026-11-29
 
 - Repo local `C:/Users/jonat/Documents/rust/lupa` en rama `main`, con `origin = https://github.com/Jjonathanpp/lupa.git`. Commits locales; sin push.
-- `Cargo.toml`, biblioteca `lupa` y stub de `main.rs` presentes. Radar determinista implementado: dominio, extractores, GitProvider, huella y `build_card`.
+- `Cargo.toml`, biblioteca `lupa` y stub de `main.rs` presentes. Radar determinista implementado: dominio, extractores, GitProvider, huella, `build_card` y caché por huella.
 - Repo demo fijo en `C:/Users/jonat/Documents/rust/lupa-demo`, rama `feature`, 2 commits.
-- `cargo test --all-targets`: 35 passed, 0 failed. `cargo fmt --all` aplicado. `cargo clippy --all-targets -- -D warnings`: exit 0.
-- Ultimos commits: `ad17fa4`/`ed84d38` Bearer con comillas y sobre-redaccion; `51ece04`/`5f885f3` refs; `03bca5c`/`5763a0c` status bytes; `6cc076b`/`d78fa45` licencia JSON y lockfile. Antes `0cfa8a9`/`0684c79` Bearer aislado y `31c7c6e`/`132a282`.
-- Seguridad cerrada: git se resuelve a ruta absoluta desde PATH sin el directorio actual; redaccion central en claims, riesgos, rama y subject; refs invalidas sin eco; status como bytes; citas de manifest con linea inexistente se descartan. La re-revision de `8c65cbe` confirmo el cierre del HIGH previo.
+- `cargo test --all-targets`: 41 passed, 0 failed. `cargo fmt --all` aplicado. `cargo clippy --all-targets -- -D warnings`: exit 0.
+- Ultimos commits: `9750ec8`/`d09fa65` `git.com` y `repo_id` canonico; `69ca22f`/`4177b8d` cache de Radar. Antes `ad17fa4`/`ed84d38` Bearer con comillas, `51ece04`/`5f885f3` refs, `03bca5c`/`5763a0c` status bytes y `6cc076b`/`d78fa45` licencia JSON y lockfile.
+- Seguridad cerrada: git se resuelve a ruta absoluta desde PATH sin el directorio actual; redaccion central en claims, riesgos, rama y subject; refs invalidas sin eco; status como bytes; citas de manifest con linea inexistente se descartan. La re-revision de `8c65cbe` confirmo el cierre del HIGH previo; los hallazgos LOW se cerraron en `d09fa65`. La caché valida indice, HEAD y `dirty` antes de servir una ficha.
 - `cargo llvm-cov` y `cargo audit` no estan instalados: cobertura NO MEDIDA y auditoria NO EJECUTADA.
 - Blueprint del planner volcado en `docs/plan.md`; MVP y backlog definidos en `docs/mvp.md` y `docs/backlog.md`.
 
@@ -30,11 +30,11 @@ IA local con Ollama, modo estricto con citas, sin frontend, sin auto-fix.
 
 ## Proximo paso exacto
 
-La re-revision de seguridad confirmo el cierre del HIGH previo; los hallazgos nuevos quedaron cerrados en `ed84d38`, `5f885f3`, `5763a0c` y `d78fa45`. Despues ejecutar el Ciclo TDD #2 de `docs/tasks.md`: tests de cache
-`second_visit_uses_cache_without_reextracting` y
-`fingerprint_changes_when_readme_content_changes_without_commit`, ROJO primero
-y caché en `<data_dir>/cache/radar/<fingerprint>.json`. Después, panel por
-lineas con [1][2][3][q][r] y mensajes de no disponible.
+El Ciclo TDD #2 de caché está cerrado en verde (`4177b8d`): ficha en
+`<data_dir>/cache/radar/<fingerprint>.json`, indice por repo, rechazo de ficha
+corrupta y redaccion aplicada antes de persistir. El siguiente paso es el panel
+por lineas con [1][2][3][q][r] y mensajes de no disponible (S-006), con su
+test `startup_panel_shows_radar_and_unavailable_menu_message` ROJO primero.
 
 ## Convenciones
 

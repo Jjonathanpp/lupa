@@ -26,7 +26,8 @@ Los nombres de test por historia están en `docs/backlog.md`.
 | Seguridad (refs) | `invalid_ref_errors_do_not_echo_the_reference` | `cargo test --test git_ref_contract` salió exit 1: `repo inválido: ref invalida: feature/token=abc`. | `cargo test --all-targets` salió exit 0: 32 passed, 0 failed. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `5f885f3`. | GREEN |
 | Seguridad (status bytes) | `status_with_non_utf8_bytes_marks_repo_dirty` | `cargo test --test git_status_contract status_with_non_utf8_bytes_marks_repo_dirty` salió exit 1: `Utf8(FromUtf8Error { bytes: [255], ... })`. | `cargo test --all-targets` salió exit 0: 33 passed, 0 failed. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `5763a0c`. | GREEN |
 | Radar (licencia JSON y lockfile) | `package_json_license_is_detected_with_its_line`, `non_utf8_lockfile_is_still_reported_as_manifest_info` | `cargo test --test facts_contract` salió exit 1: `debe detectar la licencia del manifest` y `manifiestos: [ManifestInfo { path: "Cargo.toml", kind: "manifest", line: 2 }]`. | `cargo test --all-targets` salió exit 0: 35 passed, 0 failed. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `d78fa45`. | GREEN |
-| S-005 | `second_visit_uses_cache_without_reextracting` | No ejecutado | No ejecutado | No ejecutado | No iniciada |
+| Hardening LOW (git.com y repo_id) | `git_binary_is_resolved_from_com_extension_in_path`, `normalize_rejects_paths_that_cannot_be_canonicalized` | `cargo test --all-targets` salió exit 1: `no method named is_err found for struct String`; `cargo test --test git_binary_contract git_binary_is_resolved_from_com_extension_in_path` salió exit 1: `debe encontrar git.com en PATH: InvalidConfig("no se encontro git en PATH")`. | `cargo test --all-targets` salió exit 0 con los dos tests en verde. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` exit 0; commit `d09fa65`. | GREEN |
+| S-005 | `second_visit_uses_cache_without_reextracting` | `cargo test --test cache_contract` salió exit 1 con `error[E0433]: cannot find cache in lupa` (módulo inexistente). | `cargo test --all-targets` salió exit 0: 41 passed, 0 failed. | `cargo fmt --all --check` y `cargo clippy --all-targets -- -D warnings` exit 0; commit `4177b8d`. | GREEN |
 | S-006 | `startup_panel_shows_radar_and_unavailable_menu_message` | No ejecutado | No ejecutado | No ejecutado | No iniciada |
 
 ## Checkpoints Git verificados
@@ -48,6 +49,10 @@ Los nombres de test por historia están en `docs/backlog.md`.
 15. `5763a0c fix: treat git status output as bytes` — GREEN; suite en verde (33 tests).
 16. `6cc076b test: reproducers for json license and non-utf8 lockfile` — RED de licencia JSON y lockfile.
 17. `d78fa45 fix: detect json licenses and keep non-utf8 lockfile evidence` — GREEN; suite en verde (35 tests).
+18. `9750ec8 test: reproducers for com binary and unsafe repo id fallback` — RED de los dos hallazgos LOW.
+19. `d09fa65 fix: resolve com binaries and reject uncanonical repo ids` — GREEN de esos hallazgos.
+20. `69ca22f test: reproducers for radar cache and content fingerprint` — RED de S-005.
+21. `4177b8d fix: cache radar cards by fingerprint with cheap invalidation` — GREEN de S-005; suite en verde (41 tests).
 
 ## Re-revisión de seguridad sobre `8c65cbe`
 
@@ -58,21 +63,23 @@ eco de refs inválidas (`5f885f3`); `status` con bytes no UTF-8 (`5763a0c`);
 licencia en `package.json` y lockfile no UTF-8 (`d78fa45`).
 La frase que decía «antes de guardar la caché» era inexacta porque la caché no existe todavía;
 se corrigió en `docs/config-example.md` y en esta evidencia.
+Los dos hallazgos LOW que quedaban (`git.com` en `PATHEXT` y el fallback inseguro de `repo_id`) se cerraron con el RED de `9750ec8` y el GREEN de `d09fa65`.
 
 ## Garantías cubiertas por los tests en verde
 
 - La ficha detecta Rust, licencia MIT, entrada `src/main.rs`, arranque, tests, CI y riesgos simples del repo demo.
 - Los hechos Git salen de HEAD, con rama, subject y cantidad de commits alcanzables desde HEAD.
 - Toda claim publicada tiene evidencia dentro del repo, archivo existente y línea existente.
-- Los secretos se redactan en `Claim`, `RiskFacts`, `branch` y `last_commit_subject` antes de entrar a la ficha; cubre `Bearer` aislado y entre comillas, claves compuestas y flags CLI. La caché aún no está implementada.
+- Los secretos se redactan en `Claim`, `RiskFacts`, `branch` y `last_commit_subject` antes de entrar a la ficha; cubre `Bearer` aislado y entre comillas, claves compuestas y flags CLI. La caché persiste esa misma ficha ya redactada.
 - La huella depende solo de HEAD, `dirty`, manifiestos, README, LICENSE, entradas y CI; ignora cambios en archivos citados por otras secciones y en señuelos `README.cache`.
 - `repo_id` es la ruta canónica con `/`, sin `..` ni prefijo `\\?\` de Windows.
 - `GitProvider::new` acepta subdirectorios del worktree; `status` usa los flags comunes, falla si git falla y trata la salida como bytes; los errores de refs inválidas no ecoan la ref; el binario git se resuelve a ruta absoluta desde entradas absolutas de `PATH`, sin usar el directorio actual, y `LUPA_GIT_BIN` admite nombre simple o ruta absoluta.
 - Los manifiestos con número de línea inexistente se descartan; la licencia también se detecta en `package.json`; los lockfiles no UTF-8 siguen contando como evidencia.
 - `repo_id` también normaliza rutas UNC de Windows a `//server/share`.
+- La caché guarda la ficha en `<data_dir>/cache/radar/<fingerprint>.json` con un índice por repo; la segunda visita no vuelve a extraer, un cambio de contenido sin cambiar HEAD altera la huella y una ficha corrupta se recalcula sin fallar.
 
 ## Huecos conocidos
 
 - Cobertura numérica no medida: `cargo llvm-cov` no está instalado.
 - Auditoría de dependencias no ejecutada: `cargo audit` no está instalado.
-- La TUI y la caché del hito 1 aún no están implementadas; sus tests siguen en `No ejecutado`.
+- La TUI del hito 1 aún no está implementada; el test de S-006 sigue en `No ejecutado`. La caché de S-005 está en verde.

@@ -75,3 +75,6 @@ improvisando durante la implementación: se vuelve a preguntar.
 | D-40 | ¿`cargo audit` si no está? | Igual: NO EJECUTADO, hito no cerrado. |
 | D-41 | ¿Métrica de 10 segundos? | Se mide con `Measure-Command`, pero no es assertion automatizado. |
 | D-42 | ¿Evidencia TDD? | RED y GREEN reales en `docs/tdd-evidence.md`. Si no se ejecutó, se escribe «No ejecutado». |
+| D-43 | ¿Dónde vive la caché de Radar? | `<data_dir>/cache/radar/<fingerprint>.json`, con índice por repo en `<data_dir>/cache/radar/latest/<hash-del-repo>.json`. |
+| D-44 | ¿Cuándo se invalida la caché? | Si cambian HEAD, `dirty` o el contenido que entra en la huella. Una ficha corrupta se recalcula y no hace fallar el comando. |
+| D-45 | ¿Se guarda contenido sin redactar? | No. `build_card` redacta antes de persistir y la caché comprueba que ficha e índice coincidan con el estado actual de git. |
