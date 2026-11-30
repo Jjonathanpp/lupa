@@ -33,6 +33,15 @@ Los nombres de test por historia están en `docs/backlog.md`.
 | Regresiones de la revisión de caché (evidencia, `from_cache`, índice) | 11 tests de `cache_hardening_contract` | `cargo test --test cache_hardening_contract -- --nocapture` salió exit 1: 3 failures por assertion: `../../secret.txt` en la ficha, `from_cache` falsificado por el builder y `head_full` del builder en el índice. | El mismo comando salió exit 0: 11 passed, 0 failed; `cargo test --all-targets` en verde. | `cargo fmt --all` y `cargo clippy --all-targets -- -D warnings` con exit 0; commits `0b1bbc9`/`8067e40`. | GREEN |
 | Propagación de errores de I/O y eco de rutas | 4 tests de `io_errors_contract` | `cargo test --test io_errors_contract -- --nocapture` salió exit 1 con 4 failures por assertion: extracción y huella sobre raíz ilegible devolvían resultados, un `Cargo.toml` directorio se omitía y el error ecoaba `../sk-test-secret.txt`. | El mismo comando salió exit 0: 4 passed, 0 failed. `cargo test --all-targets` salió exit 0: 64 passed, 0 failed. | `cargo fmt --all`, `cargo fmt --all --check` y `cargo clippy --all-targets -- -D warnings` con exit 0; commits `69308d7`/`6c9bb16`. | GREEN |
 | Identidad del repo (refactor) | `repo_id_rejects_paths_that_cannot_be_canonicalized`, `normalize_text_handles_unc_and_trailing_slash`, `repo_id_is_canonical_path_with_forward_slashes` | Sin RED nuevo: refactor sin cambio de comportamiento sobre tests ya verdes. | `cargo test --all-targets` salió exit 0: 64 passed, 0 failed. | `cargo fmt --all --check` y `cargo clippy --all-targets -- -D warnings` con exit 0; commit `e8d5baf`. | GREEN |
+| S-021 — primera vista web | 20 tests de `tests/web_contract.rs` (principal: `get_root_serves_radar_html_with_citations`) | `cargo test --test web_contract -- --nocapture` salió exit 1 con `error[E0432]: unresolved import lupa::web`. | El mismo comando salió exit 0: 20 passed, 0 failed; `cargo test --all-targets` salió exit 0 (en ese punto no se registró el total exacto; el total final se registra en el checkpoint 47). | `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` con exit 0; commits `a5d3baa`/`ebb9e75`. | GREEN (inicial) |
+| S-021 — hardening web | `unknown_host_returns_403_without_radar_html`, `html_response_has_defense_in_depth_headers`, `oversized_request_does_not_block_the_next_request` | `cargo test --test web_contract -- --nocapture` salió exit 1 con 3 failures por assertion (Host remoto aceptado, cabeceras ausentes y petición grande que bloquea). Commit `ef00fb7`. | El mismo comando salió exit 0 tras `89d4369`; Host local obligatorio, cabeceras fijas y drenaje con plazo corto. | `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` con exit 0. | GREEN |
+| S-021 — caché web vieja | `changed_repo_is_reflected_on_next_get` | RED: la huella era la misma antes y después de cambiar `README.md`; el siguiente GET servía la ficha vieja. Commit `3447dfb`. | Tras `3d77e13`, cada GET pasa por `cache::load_or_build` y la huella cambia en el siguiente GET. | `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` con exit 0. | GREEN |
+| S-021 — parser estricto | `parse_request_rejects_lf_only_request_line` | RED: `parse_request` devolvió `Ok` donde debía `Err(RequestError::Malformed)` con una línea que termina solo en LF. Commit `3a059cb`. | Tras `96534c8`, `cargo test --test web_contract -- --nocapture` salió exit 0: 24 passed, 0 failed; `cargo test --all-targets` salió exit 0. | `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` con exit 0. | GREEN |
+| S-021 — Host con puerto efímero | `host_with_actual_ephemeral_port_is_allowed` | RED: con `--port 0`, el Host real `127.0.0.1:<puerto>` se comparaba contra el puerto configurado `0` y devolvía 403. Commit `dee4fa2`. | Tras `fbae692`, la comparación usa el puerto enlazado real de `listener.local_addr()`. | Verificado en la suite final tras `1bf1ae8`. | GREEN |
+| S-021 — petición lenta | `slow_partial_request_does_not_block_next_get` | RED: bloqueó 3,15 s y falló el plazo de 1 s para el siguiente GET. Commit `7825cce`. | Tras `3496ec2`, la lectura total tiene plazo de 500 ms y cada lectura 100 ms. | Verificado en la suite final tras `1bf1ae8`. | GREEN |
+| S-021 — cabeceras estrictas | `host_ignores_lines_after_header_end`, `parse_request_rejects_lf_in_request_line` | RED: ambos fallaron; el Host se leía después de `\r\n\r\n` y la request line con LF no se rechazaba. Commit `9e65a46`. | Tras `e30ae7f`, el Host se lee solo antes de `\r\n\r\n` y la request line con LF responde 400. | Verificado en la suite final tras `1bf1ae8`. | GREEN |
+| S-021 — argumento no UTF-8 | `invalid_unicode_argument_returns_error` | RED: un argumento no UTF-8 podía provocar panic en el parseo con `env::args()`. Commit `4d9e607`. | Tras `54f29b7`, `parse_args_from` usa `env::args_os()` y devuelve `LupaError::InvalidConfig("argumento no válido")`. | Verificado en la suite final tras `1bf1ae8`. | GREEN |
+| S-021 — fallos de I/O del servidor | Sin test nuevo | Sin RED nuevo: refactor sobre contratos ya verdes. | `1bf1ae8` propaga errores de `shutdown` y `drain` en la ruta del servidor. | `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` → exit 0; `cargo test --all-targets` → 26 passed, 0 failed. | GREEN |
 
 ## Checkpoints Git verificados
 
@@ -66,6 +75,25 @@ Los nombres de test por historia están en `docs/backlog.md`.
 28. `69308d7 test: reproduce io propagation regressions` — RED de 4 contratos de I/O; 0 passed, 4 failed por assertion.
 29. `6c9bb16 fix: propagate io errors instead of producing partial cards` — GREEN de la propagación.
 30. `e8d5baf refactor: keep repo identity out of radar` — identidad en `src/repo.rs`; suite en verde (64 tests).
+31. `a5d3baa test: reproducer for local radar web view` — RED de S-021; fallo de compilación `error[E0432]: unresolved import lupa::web`.
+32. `ebb9e75 feat: serve local radar card over loopback http` — primer GREEN de S-021; 20 passed en `web_contract`, `cargo test --all-targets` en verde, fmt y clippy limpios.
+33. `ef00fb7 test: reproducer for local web hardening` — RED de 3 tests: Host remoto, cabeceras de defensa y drenaje de petición grande.
+34. `89d4369 fix: harden local web server` — GREEN del hardening: Host local obligatorio, cabeceras en toda respuesta y drenaje con plazo corto.
+35. `3447dfb test: reproducer for stale web radar cache` — RED de caché vieja: misma huella antes y después de cambiar `README.md`.
+36. `3d77e13 fix: revalidate radar cache on every web request` — GREEN: revalidación en cada GET sin ficha en memoria.
+37. `3a059cb test: reproducer for strict http request line` — RED del parser: línea con solo LF devolvió `Ok`.
+38. `96534c8 refactor: tighten local web request handling` — GREEN del cierre de hardening, caché y parser; 24 passed en `web_contract`, `cargo test --all-targets`, fmt y clippy en verde en ese punto.
+39. `dee4fa2 test: reproducer for ephemeral port host check` — RED del Host con `--port 0`: el puerto real se comparaba contra `0` y daba 403.
+40. `fbae692 fix: validate host against the bound web port` — GREEN: Host compara con el puerto enlazado real.
+41. `7825cce test: reproducer for slow local web request` — RED de `slow_partial_request_does_not_block_next_get`: bloqueó 3,15 s.
+42. `3496ec2 fix: bound total local web request read time` — GREEN: plazo total de 500 ms y plazo por lectura de 100 ms.
+43. `9e65a46 test: reproducer for strict web headers` — RED de `host_ignores_lines_after_header_end` y `parse_request_rejects_lf_in_request_line`.
+44. `e30ae7f fix: limit web parsing to request headers` — GREEN: Host solo antes de `\r\n\r\n` y LF en request line rechazado con 400.
+45. `4d9e607 test: reproducer for non unicode cli argument` — RED del argumento no UTF-8 que podía causar panic.
+46. `54f29b7 fix: reject non unicode cli arguments` — GREEN: `parse_args_from` devuelve `argumento no válido`.
+47. `1bf1ae8 refactor: propagate local web io failures` — Refactor final: se propagan fallos de I/O del servidor; suite en verde (26 passed), fmt y clippy limpios.
+
+Los commits 31 a 47 tienen como autor y committer a Jjonathanpp <174202514+Jjonathanpp@users.noreply.github.com>, sin coautores. Están en la rama `main` local (`ahead 17` respecto de `origin/main`); no se hizo push.
 
 ## Re-revisión de `fd8748b`
 
@@ -99,6 +127,15 @@ Los dos hallazgos LOW que quedaban (`git.com` en `PATHEXT` y el fallback insegur
 - La extracción y la huella propagan errores de lectura: un repo ilegible o un archivo citado que no se puede leer hacen fallar la operación, y los errores por rutas inseguras no repiten la ruta.
 - `src/repo.rs` es la única fuente de la identidad del repo; `radar` y `cache` la comparten.
 - El panel del hito 1 muestra la ficha y el menú `[1][2][3][q][r]`; `[1][2][3]` imprimen el mensaje de hito y salen con código 0, `[q]` sale con código 0, `[r]` redibuja y sigue esperando tecla, y cualquier otra tecla se ignora. Ninguna opción lanza IA ni toca el repo.
+- La vista web local sirve `GET /` solo en `127.0.0.1` y solo con Host `localhost` o `127.0.0.1` (con o sin el puerto enlazado real); con `--port 0` se compara con el puerto elegido por el sistema, no con `0`. Otro Host responde 403 con `forbidden\n` y sin HTML del Radar. Muestra `<h1>Radar`, citas `archivo:línea`, `data-cache="miss"` en la primera visita y `data-cache="hit"` en la segunda, con huella de 64 hex; el puerto `0` imprime el real en `listening on 127.0.0.1:<puerto>` con `writeln!` y `flush`.
+- Cada GET pasa por `cache::load_or_build`: revalida git, huella y redacción, y no hay ficha en memoria entre peticiones. Un cambio en `README.md` cambia la huella en el siguiente GET; la segunda visita sin cambios sigue marcando `data-cache="hit"` porque sirve la caché en disco validada.
+- Todas las respuestas, incluidas las de error, llevan `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` y `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'`.
+- `parse_request` exige CRLF en la línea de petición: una línea con solo LF responde 400. El Host se lee solo antes de `\r\n\r\n`. La lectura total de la petición tiene plazo de 500 ms, con 100 ms por lectura; las peticiones grandes siguen dando 431 y se drenan con presupuesto total de 200 ms para no bloquear el siguiente GET.
+- La prueba manual real con `--port 0` registró STATUS1=200, HAS_RADAR=True, HAS_CITATION=True, CACHE1_MISS=True, CACHE2_HIT=True, FINGERPRINT_CHANGED=True, CSP=default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none', NOSNIFF=nosniff, FRAME=DENY, BAD_HOST_403=True, NO_RADAR_IN_403=True, GOOD_HOST_200=True y PROC_STOPPED=True.
+- `serve` propaga el error de `accept` y los fallos de I/O de `shutdown` y `drain`; si falla la atención de una conexión, escribe `error al atender la conexión` en stderr, sin rutas ni detalles del repo. En la ruta crítica del servidor web no quedan `let _ = `; fuera de ella quedan en `src/evidence.rs`, `src/main.rs` (flush del panel) y en helpers de test y limpieza de procesos.
+- El servidor devuelve 405 con `Allow: GET` para otros métodos, 404 sin devolver el archivo canario para rutas desconocidas y mensajes fijos para 400 y 500 sin datos del repo.
+- El HTML no contiene `<script>`, `@import`, `fetch(`, `http://` ni `https://`; el texto y las citas del repo se escapan antes de interpolarse, y una licencia vacía no imprime «no lo sé».
+- `--data-dir` debe quedar fuera del repo: si queda dentro, error de configuración con código 4 y el directorio no se crea. Servir la ficha no escribe dentro del repo (test con snapshot).
 
 ## Huecos conocidos
 
@@ -107,3 +144,7 @@ Los dos hallazgos LOW que quedaban (`git.com` en `PATHEXT` y el fallback insegur
 - La TUI con `ratatui` sigue sin implementarse: está prevista para el hito 3. El panel por líneas de S-006 está en verde.
 - Escrituras de caché sin lock ni rename atómico, y TOCTOU entre validar y leer: aceptadas para uso local monoproceso; las fichas se validan cruzadamente antes de servirse.
 - La redacción cubre secretos con keyword o `Bearer`; formatos sin keyword (`ghp_…`, PEM, JWT) quedan fuera del modelo de amenazas.
+- PR de S-021: NO EJECUTADO (`gh` no instalado); los 17 commits están en `main` local sin push. Cobertura y auditoría de la vista web siguen sin ejecutarse por las herramientas no instaladas indicadas arriba.
+- Sin `clap`: el parseo de CLI sigue siendo manual, ahora con `env::args_os()` y `parse_args_from`; el caso no UTF-8 quedó cubierto por test.
+- Los helpers de snapshot (`tests/support/snapshot.rs`) silencian errores de lectura: `read_dir`, `file_type` y `read` se omiten si fallan, en vez de fallar el test.
+- Alcance de esta evidencia: estado final tras `1bf1ae8`. Las verificaciones y la prueba manual son las aportadas para este cierre; `cargo llvm-cov`, `cargo audit` y `gh` siguen NO EJECUTADOS.

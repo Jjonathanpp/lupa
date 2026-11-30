@@ -1,6 +1,6 @@
 # Backlog — lupa
 
-Estado: S-001 a S-006 y el hardening de caché del hito 1 en `GREEN`; el resto en `Todo`. «Verde» significa tests, fmt y clippy en verde; el cierre formal del hito sigue pendiente por D-39/D-40 (cobertura y `audit` sin herramientas instaladas). Prioridad: Alta = hito 1, Media = hito 2-3, Baja = resto.
+Estado: S-001 a S-006, el hardening de caché del hito 1 y S-021 en `GREEN`; el resto en `Todo`. «Verde» significa tests, fmt y clippy en verde. El cierre del hito 1 quedó documentado con el primer par `a5d3baa`/`ebb9e75` y los 15 commits finales `ef00fb7`, `89d4369`, `3447dfb`, `3d77e13`, `3a059cb`, `96534c8`, `dee4fa2`, `fbae692`, `7825cce`, `3496ec2`, `9e65a46`, `e30ae7f`, `4d9e607`, `54f29b7`, `1bf1ae8`; no se hizo push (rama `main` local, `ahead 17` respecto de `origin/main`). El cierre formal sigue pendiente por D-39/D-40 (cobertura y `audit` sin herramientas instaladas) y sin PR (`gh` no instalado). Prioridad: Alta = hito 1, Media = hito 2-3, Baja = resto.
 Todas las incógnitas están cerradas en `docs/decisiones.md`.
 El mapa oficial historia → test → evidencia está en `docs/tdd-evidence.md`.
 
@@ -14,8 +14,11 @@ El mapa oficial historia → test → evidencia está en `docs/tdd-evidence.md`.
 | S-004 | Detectar tests, CI y riesgos simples (TODO, grandes, lockfile) | Alta | 1 | `radar_card_detects_tests_ci_and_simple_risks` | GREEN |
 | S-005 | Calcular huella del repo y cachear la ficha | Alta | 1 | `second_visit_uses_cache_without_reextracting` | GREEN |
 | S-006 | Panel Radar con menú [1][2][3] | Alta | 1 | `startup_panel_shows_radar_and_unavailable_menu_message` | GREEN |
+| S-021 | Servir la ficha Radar en navegador local | Alta | 1 | `get_root_serves_radar_html_with_citations` | GREEN |
 
 S-001 y S-003 comparten test: ambas se validan en la misma ficha. Está declarado.
+
+S-021: la suite completa terminó en 26 passed, 0 failed con `cargo test --all-targets` tras `1bf1ae8`. Primer RED `a5d3baa` (`error[E0432]: unresolved import lupa::web`) y primer GREEN `ebb9e75` (20 passed en `web_contract`). Cierre final: RED `ef00fb7` (3 fallos: Host, cabeceras y drenaje), GREEN `89d4369`; RED `3447dfb` (misma huella al cambiar `README.md`), GREEN `3d77e13`; RED `3a059cb` (línea con solo LF devolvió `Ok`), GREEN/refactor `96534c8`; RED `dee4fa2` (Host `127.0.0.1:<puerto>` se comparaba contra `0` y daba 403), GREEN `fbae692` (puerto enlazado real); RED `7825cce` (`slow_partial_request_does_not_block_next_get` bloqueó 3,15 s), GREEN `3496ec2` (plazo total de 500 ms y por lectura de 100 ms); RED `9e65a46` (`host_ignores_lines_after_header_end` y `parse_request_rejects_lf_in_request_line`), GREEN `e30ae7f` (Host solo antes de `\r\n\r\n` y LF en request line → 400); RED `4d9e607` (argumento no UTF-8 podía provocar panic), GREEN `54f29b7` (`parse_args_from` devuelve `argumento no válido`); refactor `1bf1ae8` (fallos de I/O del servidor se propagan). `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` → exit 0. Cobertura, `audit` y PR siguen sin ejecutarse.
 
 Hardening adicional del hito 1: `cache_hardening_contract` cubre traversal del fingerprint, recálculo de huella, identidad del repo, GitFacts completos, redacción en la frontera, mensajes sin eco y errores de I/O irreparables. RED `c6f00cd`, GREEN `fd8748b`. La re-revisión añadió 3 regresiones (toda la evidencia saneada, `from_cache = false` al reconstruir, índice con GitFacts autoritativos): RED `0b1bbc9`, GREEN `8067e40`. `io_errors_contract` cubre la propagación de errores de I/O y el no eco de rutas: RED `69308d7`, GREEN `6c9bb16`; el refactor de identidad quedó en `e8d5baf`.
 

@@ -22,4 +22,4 @@ No se instalaran ni se usaran skills de frontend, web, colores, tipografia ni ma
 
 ## Estado
 
-Aceptado. Se reconsidera solo si el usuario lo pide.
+Aceptado originalmente; **superado por `0006-web-local-radar.md` solo en la capa de presentación**. El usuario pidió ver el Radar en navegador local y fijó el diseño visual de esa vista. El cierre final de esa vista (26 passed en `cargo test --all-targets` tras `1bf1ae8`, Host local con el puerto enlazado real, cabeceras fijas, caché revalidada, CRLF estricto, plazos de lectura y CLI sin panic por argumento no UTF-8) se documenta en `0006-web-local-radar.md` y en `docs/tdd-evidence.md`. El contexto histórico de esta decisión se mantiene: trabajo de backend/sistemas, panel por líneas y sin skills de diseño visual hasta que el usuario lo pidiera.

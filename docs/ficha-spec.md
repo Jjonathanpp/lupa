@@ -182,7 +182,7 @@ fingerprint = sha256(
 
 - Se hashea **contenido**, no solo nombres. Un README modificado sin commit cambia la huella.
 - `dirty` entra como booleano para detectar cambios que no tocan archivos clave.
-- Resultado: 64 hex en minúscula.
+- Resultado: 64 hex en minúscula. En modo web el fingerprint se recalcula en cada GET antes de servir; la caché en disco se usa solo si coincide.
 - Clave de caché: `radar:<fingerprint>`.
 - Ruta del archivo: `<data_dir>/cache/radar/<fingerprint>.json`.
 - Formato: el mismo `RadarCard` serializado en JSON. Al guardar, `from_cache = false`;
@@ -214,14 +214,37 @@ Comportamiento de las opciones mientras sus historias no están implementadas:
 ## 11. Contrato de CLI
 
 ```text
-lupa [--repo <path>] [radar|commits|diff|review|doctor]
+lupa [--repo <path>] [--serve [--port <0-65535>] [--data-dir <path>]]
 ```
 
-- `--repo`: por defecto `.`. Debe ser un repo git válido.
-- `radar`: imprime la ficha y sale; es el modo usado por los tests.
-- Sin subcomando: abre el panel interactivo.
-- `commits`, `diff`, `review`: no disponibles en el hito 1; mensaje claro y código 0.
-- `doctor`: en el hito 1 comprueba solo que `git` exista.
+Estado real en `src/main.rs`: se despacha `--serve`. Los subcomandos `radar`, `commits`, `diff`, `review` y `doctor` están **previstos/no implementados**; no se despachan. Sin `--serve`, se abre el panel interactivo por líneas del apartado 10.
+
+- `--repo`: por defecto `.`. Debe ser un repo git válido; se valida antes de abrir el puerto.
+- `--serve`: sirve la ficha del Radar por HTTP solo en `127.0.0.1`; sin IA.
+- `--port`: por defecto `7878` (`DEFAULT_PORT` en `src/web/config.rs`); `0` deja que el sistema elija y se imprime `listening on 127.0.0.1:<puerto>` en stdout con `writeln!` y `flush`.
+- `--data-dir`: `LUPA_DATA_DIR`, o `LOCALAPPDATA/lupa` en Windows, o `XDG_DATA_HOME/lupa`, o `HOME/.local/share/lupa`. Si no hay ninguno o queda dentro del repo, error de configuración (código `4`) antes de crear nada.
+- Cualquier argumento no reconocido: error de configuración con código `4` y una línea en stderr (`src/web/cli.rs`). El parseo usa `env::args_os()` y `parse_args_from`; un argumento no UTF-8 devuelve el mensaje fijo `argumento no válido` (código `4`) en vez de panic.
+
+### Contrato HTTP del modo `--serve`
+
+| Caso | Estado | Cuerpo o cabecera |
+|---|---|---|
+| `GET /` con Host local | 200 | HTML de la ficha con `<h1>Radar`, citas `archivo:línea`, `data-cache="miss\|hit"` y `data-fingerprint` de 64 hex |
+| Host distinto de `localhost` o `127.0.0.1` con el puerto enlazado real | 403 | `forbidden\n`; sin HTML del Radar |
+| otro método | 405 | `method not allowed\n` y cabecera `Allow: GET` |
+| otra ruta | 404 | `not found\n`; no se lee ni se devuelve contenido del repo |
+| petición > 8192 bytes | 431 | `request too large\n`; se drena con 100 ms por lectura y presupuesto total de 200 ms para no bloquear el siguiente GET |
+| petición malformada, incluida línea con solo LF | 400 | `bad request\n` |
+| fallo al construir la ficha | 500 | mensaje fijo según `LupaError`, sin datos del repo |
+
+- `Connection: close`, `Cache-Control: no-store` y `Content-Length` exacto.
+- Toda respuesta, incluidas las de error, lleva `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` y `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'`.
+- Todo texto y toda cita del repo pasan por `escape_html` antes de interpolarse. Sin `<script>`, `@import`, `fetch(`, `http://` ni `https://`: la página no hace red.
+- Cada GET revalida la ficha con `cache::load_or_build`; no hay ficha en memoria entre peticiones. Un cambio del repo se ve en el siguiente GET; sin cambios, la segunda visita sirve la caché en disco y marca `data-cache="hit"`.
+- `parse_request` exige CRLF en la línea de petición; el Host se lee solo antes de `\r\n\r\n`. La lectura total de la petición tiene plazo de 500 ms y cada lectura de 100 ms. `serve` propaga el error de `accept` y los fallos de I/O de `shutdown` y `drain`; un fallo al atender escribe `error al atender la conexión` en stderr, sin rutas ni datos del repo.
+- En la vista web, una licencia vacía no imprime «no lo sé» (`tests/web_contract.rs`).
+- El contrato completo está en `stories/S-021-serve-radar-web.md` y se comprueba en `tests/web_contract.rs`. La última verificación general fue `cargo test --all-targets` → exit 0, 26 passed, 0 failed.
+- La prueba manual real con `--port 0` registró STATUS1=200, HAS_RADAR=True, HAS_CITATION=True, CACHE1_MISS=True, CACHE2_HIT=True, FINGERPRINT_CHANGED=True, CSP=default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none', NOSNIFF=nosniff, FRAME=DENY, BAD_HOST_403=True, NO_RADAR_IN_403=True, GOOD_HOST_200=True y PROC_STOPPED=True.
 
 | Código | Significado |
 |---|---|
@@ -231,6 +254,8 @@ lupa [--repo <path>] [radar|commits|diff|review|doctor]
 | 3 | git no disponible |
 | 4 | configuración inválida |
 | 5 | caché corrupta o no writable (degradación, no fatal) |
+
+El código `4` también cubre un `--data-dir` que falte o que quede dentro del repo, y un argumento no reconocido. En modo `--serve`, los errores previos al arranque salen por stderr y los fallos de petición se responden con los estados HTTP fijos de la tabla anterior; el cuerpo no repite rutas ni datos del repo.
 
 Errores: una sola línea en stderr, sin stack traces y sin exponer secretos.
 Los mensajes de «no disponible» no son error: salen por stdout con código 0.
