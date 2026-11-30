@@ -14,6 +14,37 @@ pub enum RequestError {
     MethodNotAllowed,
     NotFound,
     TooLarge,
+    Forbidden,
+}
+
+/// Acepta solo Host local: evita que una página remota alcance el servidor por rebinding.
+pub fn host_is_allowed(bytes: &[u8], port: u16) -> bool {
+    let Ok(text) = str::from_utf8(bytes) else {
+        return false;
+    };
+    let allowed = [
+        "localhost".to_string(),
+        "127.0.0.1".to_string(),
+        format!("localhost:{port}"),
+        format!("127.0.0.1:{port}"),
+    ];
+    let mut seen = false;
+    for line in text.lines().skip(1) {
+        let Some((name, value)) = line.split_once(':') else {
+            continue;
+        };
+        if !name.eq_ignore_ascii_case("host") {
+            continue;
+        }
+        if seen {
+            return false;
+        }
+        seen = true;
+        if !allowed.iter().any(|item| item == value.trim()) {
+            return false;
+        }
+    }
+    seen
 }
 
 /// Acepta solo GET / con HTTP/1.0 o 1.1. Nunca interpreta la ruta como archivo.
@@ -80,7 +111,7 @@ impl Response {
 
     pub fn serialize(&self) -> Vec<u8> {
         let head = format!(
-            "HTTP/1.1 {} {}\r\nContent-Type: {}; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n{}\r\n",
+            "HTTP/1.1 {} {}\r\nContent-Type: {}; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'\r\n{}\r\n",
             self.status,
             self.reason,
             self.content_type,
@@ -107,12 +138,13 @@ pub fn request_error_response(error: RequestError) -> Response {
             "Request Header Fields Too Large",
             "request too large\n",
         ),
+        RequestError::Forbidden => Response::text(403, "Forbidden", "forbidden\n"),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{request_error_response, RequestError};
+    use super::{host_is_allowed, request_error_response, RequestError};
 
     #[test]
     fn response_has_exact_content_length() {
@@ -128,5 +160,21 @@ mod tests {
         let response = request_error_response(RequestError::MethodNotAllowed);
         let text = String::from_utf8(response.serialize()).unwrap();
         assert!(text.contains("Allow: GET\r\n"), "{text}");
+    }
+
+    #[test]
+    fn host_allows_only_loopback() {
+        assert!(host_is_allowed(
+            b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n",
+            7878
+        ));
+        assert!(host_is_allowed(
+            b"GET / HTTP/1.1\r\nHost: 127.0.0.1:7878\r\n\r\n",
+            7878
+        ));
+        assert!(!host_is_allowed(
+            b"GET / HTTP/1.1\r\nHost: atacante.example:7878\r\n\r\n",
+            7878
+        ));
     }
 }

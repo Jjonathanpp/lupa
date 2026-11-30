@@ -5,13 +5,14 @@ use crate::git::GitProvider;
 use crate::radar;
 use crate::web::config::WebConfig;
 use crate::web::html::render_card;
-use crate::web::http::{parse_request, request_error_response, Response, MAX_REQUEST_BYTES};
+use crate::web::http::{
+    host_is_allowed, parse_request, request_error_response, RequestError, Response,
+    MAX_REQUEST_BYTES,
+};
 use crate::web::status::{fixed_error_body, reason_for, status_for};
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
-use std::time::Duration;
-
-const DRAIN_LIMIT: usize = 65536;
+use std::time::{Duration, Instant};
 
 /// Escucha solo en loopback. El error de puerto se reporta antes de aceptar
 /// conexiones y nunca se imprimen datos del repo.
@@ -44,6 +45,9 @@ fn handle_client(
 
     let bytes = read_request(stream)?;
     let response = match parse_request(&bytes) {
+        Ok(_) if !host_is_allowed(&bytes, config.port) => {
+            request_error_response(RequestError::Forbidden)
+        }
         Ok(_) => match card_response(config, git, cached) {
             Ok(card) => Response::html(render_card(&card)),
             Err(error) => error_response(&error),
@@ -81,15 +85,16 @@ fn has_header_end(bytes: &[u8]) -> bool {
     bytes.windows(4).any(|window| window == b"\r\n\r\n")
 }
 
-/// Descarta el resto de una petición grande antes de responder: evita que un
-/// cierre con datos sin leer corte la respuesta en Windows.
+/// Descarta un poco el resto de una petición grande antes de responder. El
+/// plazo es corto para que un cliente lento no bloquee la vista local.
 fn drain(stream: &mut TcpStream) {
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(100)));
+    let started = Instant::now();
     let mut chunk = [0u8; 1024];
-    let mut drained = 0;
-    while drained < DRAIN_LIMIT {
+    while started.elapsed() < Duration::from_millis(200) {
         match stream.read(&mut chunk) {
             Ok(0) => break,
-            Ok(count) => drained += count,
+            Ok(_) => {}
             Err(_) => break,
         }
     }

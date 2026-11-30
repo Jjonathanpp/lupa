@@ -21,6 +21,7 @@ pub fn fixed_error_body(error: &LupaError) -> &'static str {
 pub fn reason_for(status: u16) -> &'static str {
     match status {
         400 => "Bad Request",
+        403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
         431 => "Request Header Fields Too Large",
