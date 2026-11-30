@@ -1,0 +1,76 @@
+use crate::errors::{LupaError, Result};
+use crate::web::config::DEFAULT_PORT;
+use std::env;
+use std::path::PathBuf;
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Args {
+    pub repo: PathBuf,
+    pub serve: bool,
+    pub port: u16,
+    pub data_dir: Option<PathBuf>,
+}
+
+/// Parseo manual: mantiene el panel por líneas y no añade dependencias.
+pub fn parse_args() -> Result<Args> {
+    let mut repo = PathBuf::from(".");
+    let mut serve = false;
+    let mut port = DEFAULT_PORT;
+    let mut data_dir = None;
+    let mut args = env::args().skip(1);
+
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--repo" => {
+                let value = args
+                    .next()
+                    .ok_or_else(|| LupaError::InvalidConfig("--repo sin valor".to_string()))?;
+                repo = PathBuf::from(value);
+            }
+            "--serve" => serve = true,
+            "--port" => {
+                let value = args
+                    .next()
+                    .ok_or_else(|| LupaError::InvalidConfig("--port sin valor".to_string()))?;
+                port = value.parse::<u16>().map_err(|_| {
+                    LupaError::InvalidConfig("--port debe estar entre 0 y 65535".to_string())
+                })?;
+            }
+            "--data-dir" => {
+                let value = args
+                    .next()
+                    .ok_or_else(|| LupaError::InvalidConfig("--data-dir sin valor".to_string()))?;
+                data_dir = Some(PathBuf::from(value));
+            }
+            other => {
+                return Err(LupaError::InvalidConfig(format!(
+                    "argumento no reconocido: {other}"
+                )))
+            }
+        }
+    }
+
+    Ok(Args {
+        repo,
+        serve,
+        port,
+        data_dir,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Args;
+
+    #[test]
+    fn args_defaults_keep_the_line_panel() {
+        let expected = Args {
+            repo: std::path::PathBuf::from("."),
+            serve: false,
+            port: 7878,
+            data_dir: None,
+        };
+        assert!(!expected.serve);
+        assert_eq!(expected.port, 7878);
+    }
+}

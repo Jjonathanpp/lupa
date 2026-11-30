@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 mod snapshot;
 
+#[allow(unused_imports)]
 pub use snapshot::snapshot_files;
 
 use std::ffi::OsString;

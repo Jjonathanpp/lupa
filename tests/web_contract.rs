@@ -67,7 +67,7 @@ fn seed_repo() -> TempRepo {
         "Cargo.toml",
         "[package]\nname = \"tmp\"\nversion = \"0.1.0\"\nlicense = \"MIT\"\n",
     );
-    repo.write("README.md", "# demo\n\ncargo run\n");
+    repo.write("README.md", "# demo\n\nUso:\n\npara arrancar:\ncargo run\n");
     commit_all(&repo.path, "init");
     repo
 }
@@ -177,7 +177,7 @@ fn parse_request_accepts_get_root_and_rejects_other_methods_and_targets() {
 #[test]
 fn parse_request_rejects_long_request() {
     let mut bytes = b"GET / HTTP/1.1\r\n".to_vec();
-    bytes.extend(std::iter::repeat(b'x').take(MAX_REQUEST));
+    bytes.extend(std::iter::repeat_n(b'x', MAX_REQUEST));
     assert_eq!(parse_request(&bytes), Err(RequestError::TooLarge));
 }
 
@@ -253,6 +253,7 @@ fn resolve_data_dir_fails_closed_without_any_default() {
 fn missing_repo_returns_clear_error_without_stack_trace() {
     let _guard = env_lock();
     let _backtrace = EnvGuard::remove("RUST_BACKTRACE");
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
     let parent = TempRepo::new();
     let missing = parent.path.join("no-existe");
     let out = run_cli(&[
@@ -295,6 +296,8 @@ fn missing_git_returns_clear_error_without_stack_trace() {
 
 #[test]
 fn explicit_data_dir_inside_repo_is_rejected_before_write() {
+    let _guard = env_lock();
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
     let repo = seed_repo();
     let inside = repo.path.join("lupa-cache");
     let out = run_cli(&[
@@ -312,6 +315,8 @@ fn explicit_data_dir_inside_repo_is_rejected_before_write() {
 
 #[test]
 fn get_root_serves_radar_html_with_citations() {
+    let _guard = env_lock();
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
     let repo = seed_repo();
     let data = TempRepo::new();
     let server = start_server(&repo.path, &data.path);
@@ -330,6 +335,8 @@ fn get_root_serves_radar_html_with_citations() {
 
 #[test]
 fn second_get_reports_cache_hit_without_rebuilding() {
+    let _guard = env_lock();
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
     let repo = seed_repo();
     let data = TempRepo::new();
     let server = start_server(&repo.path, &data.path);
@@ -348,6 +355,8 @@ fn second_get_reports_cache_hit_without_rebuilding() {
 
 #[test]
 fn successful_serve_does_not_write_inside_repo() {
+    let _guard = env_lock();
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
     let repo = seed_repo();
     let before = snapshot_files(&repo.path);
     let data = TempRepo::new();
@@ -360,6 +369,8 @@ fn successful_serve_does_not_write_inside_repo() {
 
 #[test]
 fn traversal_and_unknown_paths_return_404_without_echoing_canary() {
+    let _guard = env_lock();
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
     let repo = seed_repo();
     repo.write("secret-canary.txt", "CANARY-9f2c");
     let data = TempRepo::new();
@@ -377,6 +388,8 @@ fn traversal_and_unknown_paths_return_404_without_echoing_canary() {
 
 #[test]
 fn non_get_methods_return_405() {
+    let _guard = env_lock();
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
     let repo = seed_repo();
     let data = TempRepo::new();
     let server = start_server(&repo.path, &data.path);
@@ -390,11 +403,13 @@ fn non_get_methods_return_405() {
 
 #[test]
 fn oversized_request_returns_431() {
+    let _guard = env_lock();
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
     let repo = seed_repo();
     let data = TempRepo::new();
     let server = start_server(&repo.path, &data.path);
     let mut payload = b"GET / HTTP/1.1\r\n".to_vec();
-    payload.extend(std::iter::repeat(b'x').take(9000));
+    payload.extend(std::iter::repeat_n(b'x', 9000));
     let response = http_raw(server.port, &payload);
     assert!(
         response.starts_with("HTTP/1.1 431 Request Header Fields Too Large\r\n"),
@@ -404,6 +419,8 @@ fn oversized_request_returns_431() {
 
 #[test]
 fn html_has_no_remote_urls_scripts_or_inline_fetch() {
+    let _guard = env_lock();
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
     let repo = seed_repo();
     let data = TempRepo::new();
     let server = start_server(&repo.path, &data.path);

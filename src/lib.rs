@@ -9,3 +9,4 @@ pub mod panel;
 pub mod radar;
 pub mod redaction;
 pub mod repo;
+pub mod web;
