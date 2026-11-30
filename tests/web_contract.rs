@@ -506,3 +506,14 @@ fn changed_repo_is_reflected_on_next_get() {
     let second = body(&get(server.port, "/")).to_string();
     assert_ne!(fingerprint(&second), before, "la ficha sirvió datos viejos");
 }
+#[test]
+fn host_with_actual_ephemeral_port_is_allowed() {
+    let _guard = env_lock();
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
+    let repo = seed_repo();
+    let data = TempRepo::new();
+    let server = start_server(&repo.path, &data.path);
+    let payload = format!("GET / HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n", server.port);
+    let response = http_raw(server.port, payload.as_bytes());
+    assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
+}
