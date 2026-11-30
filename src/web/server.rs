@@ -20,14 +20,16 @@ pub fn serve(config: &WebConfig, git: &GitProvider) -> Result<()> {
         LupaError::InvalidConfig(format!("no se pudo abrir el puerto: {error}"))
     })?;
     let port = listener.local_addr()?.port();
-    println!("listening on 127.0.0.1:{port}");
-    let _ = io::stdout().flush();
+    let mut stdout = io::stdout();
+    writeln!(stdout, "listening on 127.0.0.1:{port}")?;
+    stdout.flush()?;
 
     for incoming in listener.incoming() {
-        let Ok(mut stream) = incoming else {
-            continue;
-        };
-        let _ = handle_client(&mut stream, config, git);
+        let mut stream = incoming?;
+        if handle_client(&mut stream, config, git).is_err() {
+            // Mensaje fijo: nunca repetimos rutas ni detalles del repo.
+            eprintln!("error al atender la conexión");
+        }
     }
     Ok(())
 }

@@ -56,7 +56,7 @@ pub fn parse_request(bytes: &[u8]) -> Result<Request, RequestError> {
     if !text.contains("\r\n\r\n") {
         return Err(RequestError::Malformed);
     }
-    let first = text.lines().next().ok_or(RequestError::Malformed)?;
+    let first = text.split("\r\n").next().ok_or(RequestError::Malformed)?;
     let mut parts = first.split_whitespace();
     let method = parts.next().ok_or(RequestError::Malformed)?;
     let target = parts.next().ok_or(RequestError::Malformed)?;
