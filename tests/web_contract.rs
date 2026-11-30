@@ -146,6 +146,14 @@ fn body(response: &str) -> &str {
         .unwrap_or("")
 }
 
+fn fingerprint(page: &str) -> String {
+    page.split("data-fingerprint=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .expect("la ficha debe publicar su huella")
+        .to_string()
+}
+
 #[test]
 fn escape_html_replaces_dangerous_characters() {
     assert_eq!(escape_html("&<>\"'"), "&amp;&lt;&gt;&quot;&#39;");
@@ -344,13 +352,9 @@ fn second_get_reports_cache_hit_without_rebuilding() {
     let second = body(&get(server.port, "/")).to_string();
     assert!(first.contains("data-cache=\"miss\""), "{first}");
     assert!(second.contains("data-cache=\"hit\""), "{second}");
-    let fingerprint = first
-        .split("data-fingerprint=\"")
-        .nth(1)
-        .and_then(|rest| rest.split('"').next())
-        .expect("la ficha debe publicar su huella");
-    assert_eq!(fingerprint.len(), 64);
-    assert!(second.contains(&format!("data-fingerprint=\"{fingerprint}\"")));
+    let first_fingerprint = fingerprint(&first);
+    assert_eq!(first_fingerprint.len(), 64);
+    assert_eq!(fingerprint(&second), first_fingerprint);
 }
 
 #[test]
@@ -430,7 +434,6 @@ fn html_has_no_remote_urls_scripts_or_inline_fetch() {
     }
 }
 
-
 #[test]
 fn unknown_host_returns_403_without_radar_html() {
     let _guard = env_lock();
@@ -472,8 +475,10 @@ fn oversized_request_does_not_block_the_next_request() {
     let data = TempRepo::new();
     let server = start_server(&repo.path, &data.path);
     let mut slow = TcpStream::connect(("127.0.0.1", server.port)).unwrap();
-    slow.set_read_timeout(Some(Duration::from_millis(200))).unwrap();
-    slow.set_write_timeout(Some(Duration::from_secs(2))).unwrap();
+    slow.set_read_timeout(Some(Duration::from_millis(200)))
+        .unwrap();
+    slow.set_write_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
     slow.write_all(b"GET / HTTP/1.1\r\n").unwrap();
     slow.write_all(&vec![b'x'; 9000]).unwrap();
 
@@ -487,4 +492,17 @@ fn oversized_request_does_not_block_the_next_request() {
     assert!(next.starts_with("HTTP/1.1 200 OK\r\n"), "{next}");
     let mut sink = [0u8; 64];
     let _ = slow.read(&mut sink);
+}
+#[test]
+fn changed_repo_is_reflected_on_next_get() {
+    let _guard = env_lock();
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
+    let repo = seed_repo();
+    let data = TempRepo::new();
+    let server = start_server(&repo.path, &data.path);
+    let first = body(&get(server.port, "/")).to_string();
+    let before = fingerprint(&first);
+    repo.write("README.md", "# demo\n\nnuevo texto\n\ncargo run\n");
+    let second = body(&get(server.port, "/")).to_string();
+    assert_ne!(fingerprint(&second), before, "la ficha sirvió datos viejos");
 }
