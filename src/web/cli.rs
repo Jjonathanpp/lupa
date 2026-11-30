@@ -1,6 +1,7 @@
 use crate::errors::{LupaError, Result};
 use crate::web::config::DEFAULT_PORT;
 use std::env;
+use std::ffi::OsStr;
 use std::path::PathBuf;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -13,18 +14,32 @@ pub struct Args {
 
 /// Parseo manual: mantiene el panel por líneas y no añade dependencias.
 pub fn parse_args() -> Result<Args> {
+    parse_args_from(env::args_os().skip(1))
+}
+
+fn invalid_argument() -> LupaError {
+    LupaError::InvalidConfig("argumento no válido".to_string())
+}
+
+pub fn parse_args_from<I, S>(args: I) -> Result<Args>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
     let mut repo = PathBuf::from(".");
     let mut serve = false;
     let mut port = DEFAULT_PORT;
     let mut data_dir = None;
-    let mut args = env::args().skip(1);
+    let mut args = args.into_iter();
 
     while let Some(arg) = args.next() {
-        match arg.as_str() {
+        let arg = arg.as_ref().to_str().ok_or_else(invalid_argument)?;
+        match arg {
             "--repo" => {
                 let value = args
                     .next()
                     .ok_or_else(|| LupaError::InvalidConfig("--repo sin valor".to_string()))?;
+                let value = value.as_ref().to_str().ok_or_else(invalid_argument)?;
                 repo = PathBuf::from(value);
             }
             "--serve" => serve = true,
@@ -32,6 +47,7 @@ pub fn parse_args() -> Result<Args> {
                 let value = args
                     .next()
                     .ok_or_else(|| LupaError::InvalidConfig("--port sin valor".to_string()))?;
+                let value = value.as_ref().to_str().ok_or_else(invalid_argument)?;
                 port = value.parse::<u16>().map_err(|_| {
                     LupaError::InvalidConfig("--port debe estar entre 0 y 65535".to_string())
                 })?;
@@ -40,6 +56,7 @@ pub fn parse_args() -> Result<Args> {
                 let value = args
                     .next()
                     .ok_or_else(|| LupaError::InvalidConfig("--data-dir sin valor".to_string()))?;
+                let value = value.as_ref().to_str().ok_or_else(invalid_argument)?;
                 data_dir = Some(PathBuf::from(value));
             }
             other => {
