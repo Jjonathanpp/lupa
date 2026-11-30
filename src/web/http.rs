@@ -28,8 +28,9 @@ pub fn host_is_allowed(bytes: &[u8], port: u16) -> bool {
         format!("localhost:{port}"),
         format!("127.0.0.1:{port}"),
     ];
+    let header = text.split("\r\n\r\n").next().unwrap_or("");
     let mut seen = false;
-    for line in text.lines().skip(1) {
+    for line in header.split("\r\n").skip(1) {
         let Some((name, value)) = line.split_once(':') else {
             continue;
         };
@@ -57,6 +58,9 @@ pub fn parse_request(bytes: &[u8]) -> Result<Request, RequestError> {
         return Err(RequestError::Malformed);
     }
     let first = text.split("\r\n").next().ok_or(RequestError::Malformed)?;
+    if first.contains('\n') || first.contains('\r') {
+        return Err(RequestError::Malformed);
+    }
     let mut parts = first.split_whitespace();
     let method = parts.next().ok_or(RequestError::Malformed)?;
     let target = parts.next().ok_or(RequestError::Malformed)?;
