@@ -10,7 +10,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use support::{commit_all, env_lock, init_git, set_env, snapshot_files, EnvGuard, TempRepo};
 
 const MAX_REQUEST: usize = 8192;
@@ -428,4 +428,63 @@ fn html_has_no_remote_urls_scripts_or_inline_fetch() {
     for forbidden in ["<script", "http://", "https://", "@import", "fetch("] {
         assert!(!page.contains(forbidden), "html contiene {forbidden}");
     }
+}
+
+
+#[test]
+fn unknown_host_returns_403_without_radar_html() {
+    let _guard = env_lock();
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
+    let repo = seed_repo();
+    let data = TempRepo::new();
+    let server = start_server(&repo.path, &data.path);
+    let payload = b"GET / HTTP/1.1\r\nHost: atacante.example:7878\r\n\r\n";
+    let response = http_raw(server.port, payload);
+    assert!(
+        response.starts_with("HTTP/1.1 403 Forbidden\r\n"),
+        "{response}"
+    );
+    assert!(!response.contains("<h1>Radar"), "{response}");
+}
+
+#[test]
+fn html_response_has_defense_in_depth_headers() {
+    let _guard = env_lock();
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
+    let repo = seed_repo();
+    let data = TempRepo::new();
+    let server = start_server(&repo.path, &data.path);
+    let response = get(server.port, "/");
+    for header in [
+        "X-Content-Type-Options: nosniff\r\n",
+        "X-Frame-Options: DENY\r\n",
+        "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'\r\n",
+    ] {
+        assert!(response.contains(header), "falta {header}: {response}");
+    }
+}
+
+#[test]
+fn oversized_request_does_not_block_the_next_request() {
+    let _guard = env_lock();
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
+    let repo = seed_repo();
+    let data = TempRepo::new();
+    let server = start_server(&repo.path, &data.path);
+    let mut slow = TcpStream::connect(("127.0.0.1", server.port)).unwrap();
+    slow.set_read_timeout(Some(Duration::from_millis(200))).unwrap();
+    slow.set_write_timeout(Some(Duration::from_secs(2))).unwrap();
+    slow.write_all(b"GET / HTTP/1.1\r\n").unwrap();
+    slow.write_all(&vec![b'x'; 9000]).unwrap();
+
+    let started = Instant::now();
+    let next = get(server.port, "/");
+    let elapsed = started.elapsed();
+    assert!(
+        elapsed < Duration::from_secs(1),
+        "la petición grande bloqueó {elapsed:?}: {next}"
+    );
+    assert!(next.starts_with("HTTP/1.1 200 OK\r\n"), "{next}");
+    let mut sink = [0u8; 64];
+    let _ = slow.read(&mut sink);
 }
