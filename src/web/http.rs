@@ -185,4 +185,20 @@ mod tests {
             Err(RequestError::Malformed)
         );
     }
+
+    #[test]
+    fn host_ignores_lines_after_header_end() {
+        assert!(!host_is_allowed(
+            b"GET / HTTP/1.1\r\n\r\nHost: localhost\r\n",
+            7878
+        ));
+    }
+
+    #[test]
+    fn parse_request_rejects_lf_in_request_line() {
+        assert_eq!(
+            parse_request(b"GET / HTTP/1.1\n\r\n\r\nHost: localhost\r\n"),
+            Err(RequestError::Malformed)
+        );
+    }
 }
