@@ -93,7 +93,7 @@ Los nombres de test por historia están en `docs/backlog.md`.
 46. `54f29b7 fix: reject non unicode cli arguments` — GREEN: `parse_args_from` devuelve `argumento no válido`.
 47. `1bf1ae8 refactor: propagate local web io failures` — Refactor final: se propagan fallos de I/O del servidor; suite en verde (26 passed), fmt y clippy limpios.
 
-Los commits 31 a 47 tienen como autor y committer a Jjonathanpp <174202514+Jjonathanpp@users.noreply.github.com>, sin coautores. Están en la rama `main` local (`ahead 17` respecto de `origin/main`); no se hizo push.
+Los commits 31 a 47 tienen como autor y committer a Jjonathanpp <174202514+Jjonathanpp@users.noreply.github.com>, sin coautores. Se publicaron en `origin/main`; el cierre documental `a1df0b7` dejó `HEAD`, `main` y el remoto en el mismo SHA.
 
 ## Re-revisión de `fd8748b`
 
@@ -144,7 +144,7 @@ Los dos hallazgos LOW que quedaban (`git.com` en `PATHEXT` y el fallback insegur
 - La TUI con `ratatui` sigue sin implementarse: está prevista para el hito 3. El panel por líneas de S-006 está en verde.
 - Escrituras de caché sin lock ni rename atómico, y TOCTOU entre validar y leer: aceptadas para uso local monoproceso; las fichas se validan cruzadamente antes de servirse.
 - La redacción cubre secretos con keyword o `Bearer`; formatos sin keyword (`ghp_…`, PEM, JWT) quedan fuera del modelo de amenazas.
-- PR de S-021: NO EJECUTADO (`gh` no instalado); los 17 commits están en `main` local sin push. Cobertura y auditoría de la vista web siguen sin ejecutarse por las herramientas no instaladas indicadas arriba.
+- PR de S-021: NO EJECUTADO (`gh` no instalado); el push sí se hizo y `main`/`origin/main` están en `a1df0b7`. Cobertura y auditoría de la vista web siguen sin ejecutarse por las herramientas no instaladas indicadas arriba.
 - Sin `clap`: el parseo de CLI sigue siendo manual, ahora con `env::args_os()` y `parse_args_from`; el caso no UTF-8 quedó cubierto por test.
 - Los helpers de snapshot (`tests/support/snapshot.rs`) silencian errores de lectura: `read_dir`, `file_type` y `read` se omiten si fallan, en vez de fallar el test.
-- Alcance de esta evidencia: estado final tras `1bf1ae8`. Las verificaciones y la prueba manual son las aportadas para este cierre; `cargo llvm-cov`, `cargo audit` y `gh` siguen NO EJECUTADOS.
+- Alcance de esta evidencia: estado final tras `a1df0b7`; las verificaciones y la prueba manual se registraron tras `1bf1ae8`. `cargo llvm-cov`, `cargo audit` y `gh` siguen NO EJECUTADOS.

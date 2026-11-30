@@ -1,6 +1,6 @@
 # Backlog — lupa
 
-Estado: S-001 a S-006, el hardening de caché del hito 1 y S-021 en `GREEN`; el resto en `Todo`. «Verde» significa tests, fmt y clippy en verde. El cierre del hito 1 quedó documentado con el primer par `a5d3baa`/`ebb9e75` y los 15 commits finales `ef00fb7`, `89d4369`, `3447dfb`, `3d77e13`, `3a059cb`, `96534c8`, `dee4fa2`, `fbae692`, `7825cce`, `3496ec2`, `9e65a46`, `e30ae7f`, `4d9e607`, `54f29b7`, `1bf1ae8`; no se hizo push (rama `main` local, `ahead 17` respecto de `origin/main`). El cierre formal sigue pendiente por D-39/D-40 (cobertura y `audit` sin herramientas instaladas) y sin PR (`gh` no instalado). Prioridad: Alta = hito 1, Media = hito 2-3, Baja = resto.
+Estado: S-001 a S-006, el hardening de caché del hito 1 y S-021 en `GREEN`; el resto en `Todo`. «Verde» significa tests, fmt y clippy en verde. El cierre del hito 1 quedó documentado con el primer par `a5d3baa`/`ebb9e75` y los 15 commits finales `ef00fb7`, `89d4369`, `3447dfb`, `3d77e13`, `3a059cb`, `96534c8`, `dee4fa2`, `fbae692`, `7825cce`, `3496ec2`, `9e65a46`, `e30ae7f`, `4d9e607`, `54f29b7`, `1bf1ae8`; el cierre documental `a1df0b7` se publicó en `origin/main` y `HEAD`, `main` y el remoto coinciden en `a1df0b7a9735290bcdf463cb313bf847eb55339a`. El cierre formal sigue pendiente por D-39/D-40 (cobertura y `audit` sin herramientas instaladas) y sin PR (`gh` no instalado). Prioridad: Alta = hito 1, Media = hito 2-3, Baja = resto.
 Todas las incógnitas están cerradas en `docs/decisiones.md`.
 El mapa oficial historia → test → evidencia está en `docs/tdd-evidence.md`.
 

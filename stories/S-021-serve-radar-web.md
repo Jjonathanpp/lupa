@@ -14,10 +14,10 @@ GREEN. Cierre funcional del hito 1; las puertas de cobertura y auditoría siguen
 - Cierre — CLI no UTF-8: RED `4d9e607` (podía causar panic); GREEN `54f29b7` (`parse_args_from` devuelve `argumento no válido`); `1bf1ae8` refinó la propagación de fallos de I/O del servidor.
 - Verificación final: `cargo test --all-targets` → exit 0, 26 passed, 0 failed; `cargo fmt --all -- --check` → exit 0; `cargo clippy --all-targets -- -D warnings` → exit 0.
 - Prueba manual real con `--port 0`: STATUS1=200, HAS_RADAR=True, HAS_CITATION=True, CACHE1_MISS=True, CACHE2_HIT=True, FINGERPRINT_CHANGED=True, CSP=default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none', NOSNIFF=nosniff, FRAME=DENY, BAD_HOST_403=True, NO_RADAR_IN_403=True, GOOD_HOST_200=True y PROC_STOPPED=True.
-- Autor y committer de los 17 commits: Jjonathanpp <174202514+Jjonathanpp@users.noreply.github.com>, sin coautores. Rama `main` local, `ahead 17` respecto de `origin/main`; sin push.
+- Autor y committer de los 17 commits: Jjonathanpp <174202514+Jjonathanpp@users.noreply.github.com>, sin coautores. Publicados en `origin/main`; el cierre documental `a1df0b7` dejó `HEAD`, `main` y el remoto en el mismo SHA.
 - NO EJECUTADO: `cargo llvm-cov` y `cargo audit` (herramientas no instaladas); sin PR (`gh` no instalado).
 - Huecos conocidos: los helpers de `tests/support/snapshot.rs` silencian errores de lectura. En la ruta crítica del servidor web no quedan `let _ = `; fuera de ella quedan en `src/evidence.rs`, `src/main.rs` (flush del panel) y en helpers de test y limpieza de procesos.
-- Alcance de esta evidencia: estado final tras `1bf1ae8`. Las verificaciones y la prueba manual son las aportadas para este cierre; cobertura, auditoría y PR siguen NO EJECUTADOS.
+- Alcance de esta evidencia: estado final tras `a1df0b7`; las verificaciones y la prueba manual se registraron tras `1bf1ae8`. Cobertura, auditoría y PR siguen NO EJECUTADOS.
 
 ## Historia
 
