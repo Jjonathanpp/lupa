@@ -144,7 +144,7 @@ pub fn request_error_response(error: RequestError) -> Response {
 
 #[cfg(test)]
 mod tests {
-    use super::{host_is_allowed, request_error_response, RequestError};
+    use super::{host_is_allowed, parse_request, request_error_response, RequestError};
 
     #[test]
     fn response_has_exact_content_length() {
@@ -176,5 +176,13 @@ mod tests {
             b"GET / HTTP/1.1\r\nHost: atacante.example:7878\r\n\r\n",
             7878
         ));
+    }
+
+    #[test]
+    fn parse_request_rejects_lf_only_request_line() {
+        assert_eq!(
+            parse_request(b"GET / HTTP/1.1\nHost: localhost\r\n\r\n"),
+            Err(RequestError::Malformed)
+        );
     }
 }
