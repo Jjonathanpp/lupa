@@ -1,4 +1,8 @@
 #![allow(dead_code)]
+mod snapshot;
+
+pub use snapshot::snapshot_files;
+
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;

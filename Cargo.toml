@@ -17,3 +17,7 @@ regex = "1"
 [[test]]
 name = "radar_deterministic"
 path = "tests/integration/radar_deterministic.rs"
+
+[[test]]
+name = "web_contract"
+path = "tests/web_contract.rs"
