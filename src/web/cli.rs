@@ -73,4 +73,21 @@ mod tests {
         assert!(!expected.serve);
         assert_eq!(expected.port, 7878);
     }
+
+    #[cfg(windows)]
+    fn invalid_arg() -> std::ffi::OsString {
+        use std::os::windows::ffi::OsStringExt;
+        std::ffi::OsString::from_wide(&[0xD800])
+    }
+
+    #[cfg(not(windows))]
+    fn invalid_arg() -> std::ffi::OsString {
+        use std::os::unix::ffi::OsStringExt;
+        std::ffi::OsString::from_vec(vec![0xff])
+    }
+
+    #[test]
+    fn invalid_unicode_argument_returns_error() {
+        assert!(super::parse_args_from(vec![invalid_arg()]).is_err());
+    }
 }
