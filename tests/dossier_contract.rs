@@ -26,6 +26,10 @@ fn claim_with_secret(index: usize) -> Claim {
 #[test]
 fn dossier_respects_budget_and_redacts_secrets() {
     let claims: Vec<Claim> = (0..120).map(claim_with_secret).collect();
+    let fixture_chars: usize = claims
+        .iter()
+        .map(|claim| claim.text.chars().count() + 20)
+        .sum();
     let card = RadarCard {
         repo_id: "/repo/local".into(),
         fingerprint: "0".repeat(64),
@@ -40,12 +44,12 @@ fn dossier_respects_budget_and_redacts_secrets() {
     let dossier = build(&card, MAX_CHARS);
     let count = dossier.chars().count();
 
-    assert!(count <= MAX_CHARS, "el dossier excede el presupuesto: {count}");
-    assert!(count >= 11800, "el dossier quedó demasiado corto: {count}");
     assert!(
-        dossier.contains("README.md:1"),
-        "falta la cita verificable"
+        fixture_chars > MAX_CHARS,
+        "la fixture no agota el presupuesto"
     );
+    assert_eq!(count, MAX_CHARS, "el dossier debe llenar sin exceder");
+    assert!(dossier.contains("README.md:1"), "falta la cita verificable");
     for secret in [
         "sk-test-123",
         "password=hunter2",
@@ -61,4 +65,80 @@ fn dossier_respects_budget_and_redacts_secrets() {
         dossier.contains("[REDACTED]"),
         "no se aplicó la redacción central"
     );
+}
+
+#[test]
+fn dossier_redacts_injected_citation_paths() {
+    let card = RadarCard {
+        repo_id: "/repo/local".into(),
+        fingerprint: "0".repeat(64),
+        generated_at: "2026-11-30T00:00:00Z".into(),
+        from_cache: false,
+        facts: RepoFacts {
+            languages: vec![Claim {
+                text: "hecho".into(),
+                evidence: vec![EvidenceRef {
+                    path: "api_key=sk-inject-999".into(),
+                    line: Some(1),
+                }],
+            }],
+            ..RepoFacts::default()
+        },
+    };
+
+    let dossier = build(&card, MAX_CHARS);
+    assert!(!dossier.contains("sk-inject-999"));
+    assert!(dossier.contains("[REDACTED]"));
+}
+
+#[test]
+fn dossier_cuts_between_utf8_characters() {
+    let card = RadarCard {
+        repo_id: "/repo/local".into(),
+        fingerprint: "0".repeat(64),
+        generated_at: "2026-11-30T00:00:00Z".into(),
+        from_cache: false,
+        facts: RepoFacts {
+            languages: vec![Claim {
+                text: "ññññññ".into(),
+                evidence: vec![],
+            }],
+            ..RepoFacts::default()
+        },
+    };
+
+    let dossier = build(&card, 15);
+    assert_eq!(dossier.chars().count(), 15);
+    assert!(dossier.ends_with("ñññññ"));
+}
+
+#[test]
+fn dossier_does_not_publish_unsafe_citations() {
+    let card = RadarCard {
+        repo_id: "/repo/local".into(),
+        fingerprint: "0".repeat(64),
+        generated_at: "2026-11-30T00:00:00Z".into(),
+        from_cache: false,
+        facts: RepoFacts {
+            languages: vec![Claim {
+                text: "hecho sin cita válida".into(),
+                evidence: vec![
+                    EvidenceRef {
+                        path: "../../secreto.txt".into(),
+                        line: Some(1),
+                    },
+                    EvidenceRef {
+                        path: "README.md".into(),
+                        line: Some(0),
+                    },
+                ],
+            }],
+            ..RepoFacts::default()
+        },
+    };
+
+    let dossier = build(&card, MAX_CHARS);
+    assert!(!dossier.contains("secreto.txt"));
+    assert!(!dossier.contains("README.md:0"));
+    assert!(!dossier.contains('['), "no debe quedar corchete de cita");
 }

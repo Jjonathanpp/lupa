@@ -1,5 +1,6 @@
 pub mod cache;
 pub mod domain;
+pub mod dossier;
 pub mod errors;
 pub mod evidence;
 pub mod facts;
