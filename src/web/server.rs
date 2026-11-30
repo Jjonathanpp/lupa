@@ -40,8 +40,8 @@ fn handle_client(
     git: &GitProvider,
     port: u16,
 ) -> Result<()> {
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+    stream.set_read_timeout(Some(Duration::from_millis(100)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(2)))?;
 
     let bytes = read_request(stream)?;
     let response = match parse_request(&bytes) {
@@ -61,7 +61,11 @@ fn handle_client(
 fn read_request(stream: &mut TcpStream) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     let mut chunk = [0u8; 1024];
+    let started = Instant::now();
     loop {
+        if started.elapsed() >= Duration::from_millis(500) {
+            break;
+        }
         let read = match stream.read(&mut chunk) {
             Ok(0) => break,
             Ok(count) => count,
