@@ -54,7 +54,7 @@ fn handle_client(
     };
     stream.write_all(&response.serialize())?;
     stream.flush()?;
-    let _ = stream.shutdown(Shutdown::Write);
+    stream.shutdown(Shutdown::Write)?;
     Ok(())
 }
 
@@ -76,7 +76,7 @@ fn read_request(stream: &mut TcpStream) -> Result<Vec<u8>> {
             break;
         }
         if bytes.len() > MAX_REQUEST_BYTES {
-            drain(stream);
+            drain(stream)?;
             break;
         }
     }
@@ -89,8 +89,8 @@ fn has_header_end(bytes: &[u8]) -> bool {
 
 /// Descarta un poco el resto de una petición grande antes de responder. El
 /// plazo es corto para que un cliente lento no bloquee la vista local.
-fn drain(stream: &mut TcpStream) {
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(100)));
+fn drain(stream: &mut TcpStream) -> Result<()> {
+    stream.set_read_timeout(Some(Duration::from_millis(100)))?;
     let started = Instant::now();
     let mut chunk = [0u8; 1024];
     while started.elapsed() < Duration::from_millis(200) {
@@ -100,6 +100,7 @@ fn drain(stream: &mut TcpStream) {
             Err(_) => break,
         }
     }
+    Ok(())
 }
 
 fn card_response(config: &WebConfig, git: &GitProvider) -> Result<crate::domain::RadarCard> {
