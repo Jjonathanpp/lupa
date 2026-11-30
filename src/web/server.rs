@@ -1,5 +1,4 @@
 use crate::cache;
-use crate::domain::RadarCard;
 use crate::errors::{LupaError, Result};
 use crate::git::GitProvider;
 use crate::radar;
@@ -24,22 +23,16 @@ pub fn serve(config: &WebConfig, git: &GitProvider) -> Result<()> {
     println!("listening on 127.0.0.1:{port}");
     let _ = io::stdout().flush();
 
-    let mut cached: Option<RadarCard> = None;
     for incoming in listener.incoming() {
         let Ok(mut stream) = incoming else {
             continue;
         };
-        let _ = handle_client(&mut stream, config, git, &mut cached);
+        let _ = handle_client(&mut stream, config, git);
     }
     Ok(())
 }
 
-fn handle_client(
-    stream: &mut TcpStream,
-    config: &WebConfig,
-    git: &GitProvider,
-    cached: &mut Option<RadarCard>,
-) -> Result<()> {
+fn handle_client(stream: &mut TcpStream, config: &WebConfig, git: &GitProvider) -> Result<()> {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
 
@@ -48,7 +41,7 @@ fn handle_client(
         Ok(_) if !host_is_allowed(&bytes, config.port) => {
             request_error_response(RequestError::Forbidden)
         }
-        Ok(_) => match card_response(config, git, cached) {
+        Ok(_) => match card_response(config, git) {
             Ok(card) => Response::html(render_card(&card)),
             Err(error) => error_response(&error),
         },
@@ -100,22 +93,10 @@ fn drain(stream: &mut TcpStream) {
     }
 }
 
-fn card_response(
-    config: &WebConfig,
-    git: &GitProvider,
-    cached: &mut Option<RadarCard>,
-) -> Result<RadarCard> {
-    let card = match cached.take() {
-        Some(card) => RadarCard {
-            from_cache: true,
-            ..card
-        },
-        None => cache::load_or_build(&config.repo, git, &config.data_dir, || {
-            radar::build_card(&config.repo, git)
-        })?,
-    };
-    *cached = Some(card.clone());
-    Ok(card)
+fn card_response(config: &WebConfig, git: &GitProvider) -> Result<crate::domain::RadarCard> {
+    cache::load_or_build(&config.repo, git, &config.data_dir, || {
+        radar::build_card(&config.repo, git)
+    })
 }
 
 fn error_response(error: &LupaError) -> Response {
