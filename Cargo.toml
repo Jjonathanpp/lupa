@@ -21,3 +21,7 @@ path = "tests/integration/radar_deterministic.rs"
 [[test]]
 name = "web_contract"
 path = "tests/web_contract.rs"
+
+[[test]]
+name = "dossier_contract"
+path = "tests/dossier_contract.rs"
