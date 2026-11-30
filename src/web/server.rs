@@ -26,7 +26,7 @@ pub fn serve(config: &WebConfig, git: &GitProvider) -> Result<()> {
 
     for incoming in listener.incoming() {
         let mut stream = incoming?;
-        if handle_client(&mut stream, config, git).is_err() {
+        if handle_client(&mut stream, config, git, port).is_err() {
             // Mensaje fijo: nunca repetimos rutas ni detalles del repo.
             eprintln!("error al atender la conexión");
         }
@@ -34,15 +34,18 @@ pub fn serve(config: &WebConfig, git: &GitProvider) -> Result<()> {
     Ok(())
 }
 
-fn handle_client(stream: &mut TcpStream, config: &WebConfig, git: &GitProvider) -> Result<()> {
+fn handle_client(
+    stream: &mut TcpStream,
+    config: &WebConfig,
+    git: &GitProvider,
+    port: u16,
+) -> Result<()> {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
 
     let bytes = read_request(stream)?;
     let response = match parse_request(&bytes) {
-        Ok(_) if !host_is_allowed(&bytes, config.port) => {
-            request_error_response(RequestError::Forbidden)
-        }
+        Ok(_) if !host_is_allowed(&bytes, port) => request_error_response(RequestError::Forbidden),
         Ok(_) => match card_response(config, git) {
             Ok(card) => Response::html(render_card(&card)),
             Err(error) => error_response(&error),
