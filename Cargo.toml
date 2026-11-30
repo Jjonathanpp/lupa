@@ -25,3 +25,7 @@ path = "tests/web_contract.rs"
 [[test]]
 name = "dossier_contract"
 path = "tests/dossier_contract.rs"
+
+[[test]]
+name = "strict_contract"
+path = "tests/strict_contract.rs"
