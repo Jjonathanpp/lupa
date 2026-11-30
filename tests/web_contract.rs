@@ -517,3 +517,22 @@ fn host_with_actual_ephemeral_port_is_allowed() {
     let response = http_raw(server.port, payload.as_bytes());
     assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
 }
+#[test]
+fn slow_partial_request_does_not_block_next_get() {
+    let _guard = env_lock();
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
+    let repo = seed_repo();
+    let data = TempRepo::new();
+    let server = start_server(&repo.path, &data.path);
+    let mut slow = TcpStream::connect(("127.0.0.1", server.port)).unwrap();
+    slow.write_all(b"GET / HT").unwrap();
+
+    let started = Instant::now();
+    let next = get(server.port, "/");
+    let elapsed = started.elapsed();
+    assert!(
+        elapsed < Duration::from_secs(1),
+        "la petición lenta bloqueó {elapsed:?}: {next}"
+    );
+    assert!(next.starts_with("HTTP/1.1 200 OK\r\n"), "{next}");
+}
