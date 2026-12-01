@@ -282,3 +282,32 @@ fn explanation_cache_save_rejects_junction_parent() {
         .join(format!("{value}.txt"))
         .exists());
 }
+
+#[cfg(windows)]
+#[test]
+fn explanation_cache_rejects_junction_at_second_level() {
+    let outside = TempRepo::new();
+    let data = TempRepo::new();
+    let value = key(&"a".repeat(64), "dossier", MODEL, PROMPT_VERSION);
+    std::fs::create_dir_all(data.path.join("cache")).unwrap();
+    let _junction = create_junction(&data.path.join("cache").join("explanation"), &outside.path);
+    let planted = outside.path.join(format!("{value}.txt"));
+    std::fs::write(&planted, "explicación ajena").unwrap();
+
+    let load_error = load(&data.path, &value).unwrap_err();
+    let save_error = save(&data.path, &value, "otra explicación").unwrap_err();
+
+    assert_eq!(
+        load_error.to_string(),
+        "caché corrupta: explicación inválida"
+    );
+    assert_eq!(
+        save_error.to_string(),
+        "caché corrupta: explicación inválida"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&planted).unwrap(),
+        "explicación ajena",
+        "save no debe sobrescribir el destino del junction"
+    );
+}
