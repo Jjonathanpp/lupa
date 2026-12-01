@@ -3,6 +3,7 @@ pub mod domain;
 pub mod dossier;
 pub mod errors;
 pub mod evidence;
+pub mod explanation;
 pub mod facts;
 pub mod fingerprint;
 pub mod git;
