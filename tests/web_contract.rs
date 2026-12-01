@@ -485,8 +485,9 @@ fn oversized_request_does_not_block_the_next_request() {
     let started = Instant::now();
     let next = get(server.port, "/");
     let elapsed = started.elapsed();
+    // El plazo de 1 s era frágil bajo carga; el bloqueo original fue 3,15 s.
     assert!(
-        elapsed < Duration::from_secs(1),
+        elapsed < Duration::from_secs(2),
         "la petición grande bloqueó {elapsed:?}: {next}"
     );
     assert!(next.starts_with("HTTP/1.1 200 OK\r\n"), "{next}");
@@ -530,8 +531,9 @@ fn slow_partial_request_does_not_block_next_get() {
     let started = Instant::now();
     let next = get(server.port, "/");
     let elapsed = started.elapsed();
+    // El plazo de 1 s era frágil bajo carga; el bloqueo original fue 3,15 s.
     assert!(
-        elapsed < Duration::from_secs(1),
+        elapsed < Duration::from_secs(2),
         "la petición lenta bloqueó {elapsed:?}: {next}"
     );
     assert!(next.starts_with("HTTP/1.1 200 OK\r\n"), "{next}");

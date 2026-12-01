@@ -43,6 +43,17 @@ fn explicit_consent_allows_one_send() {
 }
 
 #[test]
+fn explain_rejects_missing_consent_before_sending() {
+    let calls = Cell::new(0);
+    let fake = fake_transport(&calls);
+
+    let denied = explain(None, "RADAR-CANARY", &fake);
+
+    assert_eq!(calls.get(), 0, "sin consentimiento no se envía");
+    assert_eq!(denied, Err(ExplanationError::ConsentRequired));
+}
+
+#[test]
 fn consent_is_bound_to_the_dossier() {
     let calls = Cell::new(0);
     let fake = fake_transport(&calls);
@@ -80,9 +91,20 @@ fn server_missing_error_is_fixed() {
     assert!(!error.to_string().contains("sk-transport-canary"));
     assert_eq!(calls.get(), 1);
 }
+
 #[test]
 fn local_path_requires_consent_before_connecting() {
     let error = lupa::explanation::explain_local(None, "RADAR-CANARY").unwrap_err();
     assert_eq!(error, ExplanationError::ConsentRequired);
     assert_eq!(error.to_string(), CONSENT_REQUIRED);
+}
+
+#[test]
+fn explain_local_rejects_consent_bound_to_other_dossier() {
+    let consent = Consent::for_dossier("otro dossier");
+
+    let denied = lupa::explanation::explain_local(Some(consent), "RADAR-CANARY");
+
+    assert_eq!(denied, Err(ExplanationError::ConsentRequired));
+    assert_eq!(denied.unwrap_err().to_string(), CONSENT_REQUIRED);
 }
