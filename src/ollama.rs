@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 pub const ENDPOINT: &str = "http://127.0.0.1:11434";
 /// Modelo local por defecto (D-29). Sin fallback.
 pub const MODEL: &str = "llama3.2";
-/// Plazo fijo de conexión, escritura y lectura.
+/// Plazo total fijo para conectar, escribir y leer; no se reinicia por cada byte.
 pub const TIMEOUT: Duration = Duration::from_secs(30);
 /// Mensaje estable cuando falta el servidor. Nunca incluye rutas ni datos del repo.
 pub const SERVER_MISSING: &str = "servidor Ollama no disponible\n";
@@ -90,7 +90,6 @@ pub fn tcp_transport(endpoint: &str, body: &str) -> io::Result<String> {
     let address = SocketAddr::from((IP, PORT));
 
     let mut stream = TcpStream::connect_timeout(&address, TIMEOUT)?;
-    stream.set_read_timeout(Some(TIMEOUT))?;
     stream.set_write_timeout(Some(TIMEOUT))?;
 
     let request = format!(
@@ -99,31 +98,39 @@ pub fn tcp_transport(endpoint: &str, body: &str) -> io::Result<String> {
     );
     stream.write_all(request.as_bytes())?;
 
-    let raw = read_bounded(&mut stream)?;
+    let raw = read_with_deadline(&mut stream, Instant::now(), TIMEOUT)?;
     let text = String::from_utf8(raw)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "respuesta no UTF-8"))?;
     parse_response(&text)
 }
 
-/// Stub temporal: el test debe fallar por assertion antes de implementar.
+/// Lee como máximo MAX_RESPONSE_BYTES dentro de un plazo total.
+/// El timeout de read se recalcula con el tiempo restante en cada vuelta,
+/// así un servidor que gotea bytes no puede extender la espera indefinidamente.
 fn read_with_deadline(
-    _stream: &mut TcpStream,
-    _started: Instant,
-    _limit: Duration,
+    stream: &mut TcpStream,
+    started: Instant,
+    limit: Duration,
 ) -> io::Result<Vec<u8>> {
-    Ok(Vec::new())
-}
-
-/// Lee como máximo MAX_RESPONSE_BYTES más un byte. Si aparece ese byte extra,
-/// falla cerrado en vez de seguir acumulando memoria.
-fn read_bounded<R: Read>(mut reader: R) -> io::Result<Vec<u8>> {
     let mut raw = Vec::new();
-    let limit = MAX_RESPONSE_BYTES as u64 + 1;
-    let read = reader.by_ref().take(limit).read_to_end(&mut raw)?;
-    if read > MAX_RESPONSE_BYTES {
-        return Err(io::Error::other("respuesta demasiado grande"));
+    let mut chunk = [0u8; 8192];
+
+    loop {
+        let remaining = limit
+            .checked_sub(started.elapsed())
+            .filter(|rest| !rest.is_zero())
+            .ok_or_else(|| io::Error::other("plazo total agotado"))?;
+        stream.set_read_timeout(Some(remaining))?;
+
+        let read = stream.read(&mut chunk)?;
+        if read == 0 {
+            return Ok(raw);
+        }
+        if raw.len() + read > MAX_RESPONSE_BYTES {
+            return Err(io::Error::other("respuesta demasiado grande"));
+        }
+        raw.extend_from_slice(&chunk[..read]);
     }
-    Ok(raw)
 }
 
 /// Acepta solo una respuesta 200 con Content-Length exacto. Cualquier otra
@@ -187,13 +194,18 @@ mod tests {
     }
 
     #[test]
-    fn read_bounded_rejects_oversized_response() {
-        let small = vec![b'a'; MAX_RESPONSE_BYTES];
-        assert_eq!(
-            read_bounded(std::io::Cursor::new(small)).unwrap().len(),
-            MAX_RESPONSE_BYTES
-        );
-        let big = vec![b'a'; MAX_RESPONSE_BYTES + 1];
-        assert!(read_bounded(std::io::Cursor::new(big)).is_err());
+    fn read_with_deadline_rejects_oversized_response() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let payload = vec![b'a'; MAX_RESPONSE_BYTES + 1];
+            stream.write_all(&payload).unwrap();
+        });
+
+        let mut client = TcpStream::connect(address).unwrap();
+        let result = read_with_deadline(&mut client, Instant::now(), TIMEOUT);
+        assert!(result.is_err(), "la respuesta debe cortarse en el límite");
+        server.join().unwrap();
     }
 }
