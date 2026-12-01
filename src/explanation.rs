@@ -82,3 +82,14 @@ pub fn explain_at(
 pub fn explain_local(consent: Option<Consent>, dossier: &str) -> Result<String, ExplanationError> {
     explain_at(ENDPOINT, consent, dossier, &crate::ollama::tcp_transport)
 }
+
+/// Stub temporal sin caché: el contrato debe fallar.
+pub fn explain_cached(
+    _data_dir: &std::path::Path,
+    _fingerprint: &str,
+    consent: Option<Consent>,
+    dossier: &str,
+    transport: &dyn Fn(&str, &str) -> io::Result<String>,
+) -> Result<String, ExplanationError> {
+    explain(consent, dossier, transport)
+}
