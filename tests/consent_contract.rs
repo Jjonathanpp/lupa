@@ -30,9 +30,9 @@ fn consent_error_is_fixed() {
     let calls = Cell::new(0);
     let fake = fake_transport(&calls);
 
-    let error = explain(None, "sk-dossier-canary", &fake).unwrap_err();
+    let error = explain(None, "RADAR-CANARY", &fake).unwrap_err();
     assert_eq!(error, ExplanationError::ConsentRequired);
     assert_eq!(error.to_string(), CONSENT_REQUIRED);
-    assert!(!error.to_string().contains("sk-dossier-canary"));
+    assert!(!error.to_string().contains("RADAR-CANARY"));
     assert_eq!(calls.get(), 0);
 }
