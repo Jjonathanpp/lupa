@@ -4,6 +4,7 @@ pub mod dossier;
 pub mod errors;
 pub mod evidence;
 pub mod explanation;
+pub mod explain_cli;
 pub mod explanation_cache;
 pub mod facts;
 pub mod fingerprint;

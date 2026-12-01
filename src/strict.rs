@@ -30,6 +30,12 @@ fn validate_one(repo: &Path, claim: &Claim) -> Claim {
     }
 }
 
+/// Adaptador para texto libre: convierte cada línea con cita en `Claim` y
+/// aplica el mismo validador estricto. Stub del ciclo RED.
+pub fn validate_text(_repo: &Path, text: &str) -> String {
+    text.to_string()
+}
+
 /// Una cita válida no basta: el texto debe compartir al menos una palabra
 /// significativa con la línea citada (D-17 permite directorios sin línea,
 /// donde se compara con el nombre del directorio). Así una afirmación
