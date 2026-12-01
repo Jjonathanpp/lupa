@@ -95,7 +95,7 @@ pub fn key(fingerprint: &str, dossier: &str, model: &str, prompt_version: &str) 
 
 #[cfg(test)]
 mod tests {
-    use super::{is_safe_key, MAX_EXPLANATION_BYTES};
+    use super::{is_safe_key, read_explanation_file, MAX_EXPLANATION_BYTES};
 
     #[test]
     fn safe_key_only_accepts_fixed_lowercase_hex() {
@@ -109,5 +109,24 @@ mod tests {
     #[test]
     fn explanation_limit_is_one_megabyte() {
         assert_eq!(MAX_EXPLANATION_BYTES, 1_000_000);
+    }
+
+    #[test]
+    fn oversized_cached_file_is_rejected_before_reading() {
+        let dir = std::env::temp_dir().join(format!(
+            "lupa-explanation-size-{}-{}",
+            std::process::id(),
+            MAX_EXPLANATION_BYTES
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("oversized.txt");
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_len(MAX_EXPLANATION_BYTES as u64 + 1).unwrap();
+
+        let error = read_explanation_file(&path).unwrap_err();
+
+        assert_eq!(error.to_string(), "caché corrupta: explicación inválida");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

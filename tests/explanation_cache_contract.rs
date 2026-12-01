@@ -5,6 +5,7 @@ use lupa::explanation_cache::{key, load, save};
 use lupa::ollama::{ENDPOINT, MODEL, PROMPT_VERSION};
 use std::cell::Cell;
 use std::io;
+use std::path::{Path, PathBuf};
 use support::TempRepo;
 
 #[test]
@@ -216,3 +217,65 @@ fn explain_cached_saves_first_response_and_reuses_it() {
         "otra huella del repo debe pedir otra explicación"
     );
 }
+
+#[cfg(windows)]
+struct JunctionGuard(PathBuf);
+
+#[cfg(windows)]
+impl Drop for JunctionGuard {
+    fn drop(&mut self) {
+        // Borra solo el punto de unión; nunca su destino.
+        let _ = std::fs::remove_dir(&self.0);
+    }
+}
+
+#[cfg(windows)]
+fn create_junction(link: &Path, target: &Path) -> JunctionGuard {
+    let output = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(link.as_os_str())
+        .arg(target.as_os_str())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "mklink /J: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    JunctionGuard(link.to_path_buf())
+}
+
+#[cfg(windows)]
+#[test]
+fn explanation_cache_load_rejects_junction_parent() {
+    let outside = TempRepo::new();
+    let data = TempRepo::new();
+    let value = key(&"a".repeat(64), "dossier", MODEL, PROMPT_VERSION);
+    let _junction = create_junction(&data.path.join("cache"), &outside.path);
+    let planted = outside
+        .path
+        .join("explanation")
+        .join(format!("{value}.txt"));
+    std::fs::create_dir_all(planted.parent().unwrap()).unwrap();
+    std::fs::write(&planted, "explicación ajena").unwrap();
+
+    let error = load(&data.path, &value).unwrap_err();
+
+    assert_eq!(error.to_string(), "caché corrupta: explicación inválida");
+    assert!(!error.to_string().contains("outside"));
+}
+
+#[cfg(windows)]
+#[test]
+fn explanation_cache_save_rejects_junction_parent() {
+    let outside = TempRepo::new();
+    let data = TempRepo::new();
+    let value = key(&"a".repeat(64), "dossier", MODEL, PROMPT_VERSION);
+    let _junction = create_junction(&data.path.join("cache"), &outside.path);
+
+    let error = save(&data.path, &value, "explicación").unwrap_err();
+
+    assert_eq!(error.to_string(), "caché corrupta: explicación inválida");
+    assert!(!outside.path.join("explanation").join(format!("{value}.txt")).exists());
+}
+
