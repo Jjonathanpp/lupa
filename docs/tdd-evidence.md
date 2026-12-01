@@ -43,6 +43,15 @@ Los nombres de test por historia están en `docs/backlog.md`.
 | S-021 — argumento no UTF-8 | `invalid_unicode_argument_returns_error` | RED: un argumento no UTF-8 podía provocar panic en el parseo con `env::args()`. Commit `4d9e607`. | Tras `54f29b7`, `parse_args_from` usa `env::args_os()` y devuelve `LupaError::InvalidConfig("argumento no válido")`. | Verificado en la suite final tras `1bf1ae8`. | GREEN |
 | S-021 — fallos de I/O del servidor | Sin test nuevo | Sin RED nuevo: refactor sobre contratos ya verdes. | `1bf1ae8` propaga errores de `shutdown` y `drain` en la ruta del servidor. | `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` → exit 0; `cargo test --all-targets` → 26 passed, 0 failed. | GREEN |
 
+## Registro — Hito 2
+
+| Historia | Test | RED | GREEN | Refactor | Estado |
+|---|---|---|---|---|---|
+| S-007 | 4 tests de `tests/dossier_contract.rs` | `cargo test --test dossier_contract` salió exit 1: el dossier no respetaba el presupuesto de 12000 caracteres, publicaba `sk-test-123`, `hunter2` y `abc123`, partía un carácter UTF-8 y aceptaba `../../secreto.txt` y `README.md:0`. Checkpoint `ceadc47`. | El mismo comando salió exit 0: 4 passed, 0 failed; límite exacto de caracteres, redacción central, citas saneadas y corte entre caracteres. Checkpoint `e4ee5f4`. | Revisiones Rust y seguridad cerraron el HIGH de citas sin redactar y el MEDIUM de citas con traversal; `cargo test --all-targets`, `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings` y `git diff --check` → exit 0. | GREEN |
+| S-009 | 4 tests de `tests/strict_contract.rs` | Primer RED por compilación: `error[E0432]: unresolved import lupa::strict`. Refijado con un stub: falló `convierte afirmación sin cita` (`"Afirmación inventada"` vs `"no lo sé"`). La re-revisión de seguridad añadió `strict_validator_rejects_text_not_supported_by_cited_line` (falló con `"El sistema usa microservicios en Kubernetes"`) y la Rust `strict_validator_accepts_directory_citation_without_line` (falló con `no lo sé`). Checkpoint `5638ebc`. Estos dos RED no tienen checkpoint propio: se registran juntos en el GREEN `9ac0aac`. | `cargo test --test strict_contract` salió exit 0: 4 passed, 0 failed. `supported_by_cited_lines` exige palabra compartida con la línea citada; `supported_by_folder` cubre las citas de directorio sin línea de D-17. Checkpoint `9ac0aac`. | `cargo test --all-targets`, `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings` y `git diff --check` → exit 0. Se corrigió el aviso de clippy `cloned_ref_to_slice_refs` antes del commit. | GREEN |
+
+| S-008 | 3 tests de `tests/ollama_contract.rs` más 4 tests unitarios en `src/ollama.rs` | Primer RED por módulo ausente (`7faf3df`), refijado por assertion con un stub. El hardening añadió RED de límite de respuesta y parser HTTP; el seguimiento de seguridad añadió `read_with_deadline_stops_a_slow_local_response`, que falló con `un goteo lento debe agotar el plazo total`. Checkpoint `9341af3`. La re-revisión encontró que el reloj nacía tarde: `remaining_budget_shrinks_across_phases` falló con `las fases deben compartir el mismo reloj`. Checkpoint `6c664ca`. | `cargo test --lib ollama::tests` → 4 passed; `cargo test --test ollama_contract` → 3 passed; `cargo test --all-targets` → exit 0, con el bloque final de `web_contract` en 26 passed y 0 failed. Checkpoint `41afaa7`. | `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings` y `git diff --check` → exit 0. Las re-revisiones Rust y seguridad cerraron rechazo remoto, prompt como dato, límite de tamaño, parser HTTP y plazo total compartido por conectar, escribir y leer. Queda como responsabilidad del llamador entregar un dossier ya redactado y limitado por `dossier::build`. | GREEN |
+
 ## Checkpoints Git verificados
 
 1. `f82a09e test: reproducer for deterministic radar card` — RED del ciclo #1, en la rama activa `main`.
@@ -92,6 +101,17 @@ Los nombres de test por historia están en `docs/backlog.md`.
 45. `4d9e607 test: reproducer for non unicode cli argument` — RED del argumento no UTF-8 que podía causar panic.
 46. `54f29b7 fix: reject non unicode cli arguments` — GREEN: `parse_args_from` devuelve `argumento no válido`.
 47. `1bf1ae8 refactor: propagate local web io failures` — Refactor final: se propagan fallos de I/O del servidor; suite en verde (26 passed), fmt y clippy limpios.
+48. `ceadc47 test: reproducer for dossier budget and redaction` — RED de S-007: 4 fallos por assertion sobre presupuesto, redacción, UTF-8 y citas.
+49. `e4ee5f4 feat: build compact redacted dossier for local model` — GREEN de S-007: 4 passed en `dossier_contract`.
+50. `5638ebc test: reproducer for strict validator` — RED de S-009: `unresolved import lupa::strict`, refijado por assertion con un stub.
+51. `9ac0aac feat: add strict validator with evidence backed claims` — GREEN de S-009: 4 passed en `strict_contract`; incluye los dos RED de re-revisión.
+52. `7faf3df test: reproducer for local ollama client` — RED inicial de S-008 por módulo `lupa::ollama` ausente, refijado por assertion con un stub.
+53. `9341af3 test: reproducer for total Ollama timeout` — RED del seguimiento de seguridad: `read_with_deadline_stops_a_slow_local_response` falló con el stub.
+54. `f52f4a6 fix: enforce total Ollama response timeout` — GREEN parcial de S-008: plazo total recalculado por lectura, límite de tamaño en la ruta real y suite completa en verde.
+55. `6c664ca test: reproducer for shared Ollama phase budget` — RED del matiz de re-revisión: `remaining_budget` devolvía siempre el límite completo.
+56. `41afaa7 fix: share one Ollama timeout across all phases` — GREEN final de S-008: un `Instant` antes de `connect_timeout` y `remaining_budget` para conectar, escribir y leer.
+
+Los commits 48 a 56 son locales: `origin/main` sigue en `a1df0b7` y el push del hito 2 está pendiente de confirmación. Todos tienen como autor y committer a Jjonathanpp <174202514+Jjonathanpp@users.noreply.github.com>, sin coautores.
 
 Los commits 31 a 47 tienen como autor y committer a Jjonathanpp <174202514+Jjonathanpp@users.noreply.github.com>, sin coautores. Se publicaron en `origin/main`; el cierre documental `a1df0b7` dejó `HEAD`, `main` y el remoto en el mismo SHA.
 
@@ -137,6 +157,10 @@ Los dos hallazgos LOW que quedaban (`git.com` en `PATHEXT` y el fallback insegur
 - El HTML no contiene `<script>`, `@import`, `fetch(`, `http://` ni `https://`; el texto y las citas del repo se escapan antes de interpolarse, y una licencia vacía no imprime «no lo sé».
 - `--data-dir` debe quedar fuera del repo: si queda dentro, error de configuración con código 4 y el directorio no se crea. Servir la ficha no escribe dentro del repo (test con snapshot).
 
+- El dossier compacto respeta el presupuesto de 12000 caracteres contados como caracteres (no bytes), usa la redacción central, sanea las rutas de citas y descarta citas sin línea o con línea 0.
+- El validador estricto convierte en `no lo sé` toda afirmación sin cita verificable, con traversal, con línea inexistente o cuyo texto no comparte una palabra de 4+ caracteres con la línea citada; conserva las citas de directorio sin línea de D-17 y redacta el texto conservado.
+- El cliente Ollama acepta solo `http://127.0.0.1:11434`, modelo `llama3.2` y prompt `v1`; el dossier viaja como valor JSON, nunca como instrucción. La respuesta se limita a 1.000.000 bytes, exige `HTTP/1.1 200 OK` con `Content-Length` exacto y aplica un único plazo de 30 s compartido por conectar, escribir y leer, con el tiempo restante recalculado en cada fase y lectura. Los errores son fijos y no repiten rutas, canary ni datos del repo; sin Ollama devuelve `servidor Ollama no disponible\n` y no escribe archivos.
+
 ## Huecos conocidos
 
 - Cobertura numérica no medida: `cargo llvm-cov` no está instalado.
@@ -147,4 +171,4 @@ Los dos hallazgos LOW que quedaban (`git.com` en `PATHEXT` y el fallback insegur
 - PR de S-021: NO EJECUTADO (`gh` no instalado); el push sí se hizo y `main`/`origin/main` están en `a1df0b7`. Cobertura y auditoría de la vista web siguen sin ejecutarse por las herramientas no instaladas indicadas arriba.
 - Sin `clap`: el parseo de CLI sigue siendo manual, ahora con `env::args_os()` y `parse_args_from`; el caso no UTF-8 quedó cubierto por test.
 - Los helpers de snapshot (`tests/support/snapshot.rs`) silencian errores de lectura: `read_dir`, `file_type` y `read` se omiten si fallan, en vez de fallar el test.
-- Alcance de esta evidencia: estado final tras `a1df0b7`; las verificaciones y la prueba manual se registraron tras `1bf1ae8`. `cargo llvm-cov`, `cargo audit` y `gh` siguen NO EJECUTADOS.
+- Alcance de esta evidencia: hito 1 publicado en `a1df0b7`; hito 2 con commits locales hasta `41afaa7` sin push. La verificación manual del hito 1 se registró tras `1bf1ae8`. `cargo llvm-cov`, `cargo audit` y `gh` siguen NO EJECUTADOS.

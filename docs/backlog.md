@@ -1,6 +1,6 @@
 # Backlog — lupa
 
-Estado: S-001 a S-006, el hardening de caché del hito 1 y S-021 en `GREEN`; el resto en `Todo`. «Verde» significa tests, fmt y clippy en verde. El cierre del hito 1 quedó documentado con el primer par `a5d3baa`/`ebb9e75` y los 15 commits finales `ef00fb7`, `89d4369`, `3447dfb`, `3d77e13`, `3a059cb`, `96534c8`, `dee4fa2`, `fbae692`, `7825cce`, `3496ec2`, `9e65a46`, `e30ae7f`, `4d9e607`, `54f29b7`, `1bf1ae8`; el cierre documental `a1df0b7` se publicó en `origin/main` y `HEAD`, `main` y el remoto coinciden en `a1df0b7a9735290bcdf463cb313bf847eb55339a`. El cierre formal sigue pendiente por D-39/D-40 (cobertura y `audit` sin herramientas instaladas) y sin PR (`gh` no instalado). Prioridad: Alta = hito 1, Media = hito 2-3, Baja = resto.
+Estado: S-001 a S-006, S-007, S-009, S-021 y el hardening de caché del hito 1 en `GREEN`; el resto en `Todo`. Hito 1 publicado en `a1df0b7`; hito 2 con 10 commits locales (`d40c26f` a `41afaa7`) pendientes de push. «Verde» significa tests, fmt y clippy en verde. El cierre del hito 1 quedó documentado con el primer par `a5d3baa`/`ebb9e75` y los 15 commits finales `ef00fb7`, `89d4369`, `3447dfb`, `3d77e13`, `3a059cb`, `96534c8`, `dee4fa2`, `fbae692`, `7825cce`, `3496ec2`, `9e65a46`, `e30ae7f`, `4d9e607`, `54f29b7`, `1bf1ae8`; el cierre documental `a1df0b7` se publicó en `origin/main` y `HEAD`, `main` y el remoto coinciden en `a1df0b7a9735290bcdf463cb313bf847eb55339a`. El cierre formal sigue pendiente por D-39/D-40 (cobertura y `audit` sin herramientas instaladas) y sin PR (`gh` no instalado). Prioridad: Alta = hito 1, Media = hito 2-3, Baja = resto.
 Todas las incógnitas están cerradas en `docs/decisiones.md`.
 El mapa oficial historia → test → evidencia está en `docs/tdd-evidence.md`.
 
@@ -26,11 +26,17 @@ Hardening adicional del hito 1: `cache_hardening_contract` cubre traversal del f
 
 | ID | Historia | Prioridad | Hito | Test principal | Estado |
 |---|---|---|---|---|---|
-| S-007 | Construir dossier compacto con presupuesto y redacción | Media | 2 | `dossier_respects_budget_and_redacts_secrets` | Todo |
-| S-008 | Cliente Ollama local sin secretos | Media | 2 | `ollama_client_rejects_remote_endpoint_and_missing_server` | Todo |
-| S-009 | StrictValidator: afirmación sin cita pasa a «no lo sé» | Media | 2 | `strict_validator_converts_unsupported_claim_to_unknown` | Todo |
+| S-007 | Construir dossier compacto con presupuesto y redacción | Media | 2 | `dossier_respects_budget_and_redacts_secrets` | GREEN |
+| S-008 | Cliente Ollama local sin secretos | Media | 2 | `ollama_client_rejects_remote_endpoint_and_missing_server` | GREEN |
+| S-009 | StrictValidator: afirmación sin cita pasa a «no lo sé» | Media | 2 | `strict_validator_converts_unsupported_claim_to_unknown` | GREEN |
 | S-010 | Caché de explicación por dossier + modelo + prompt | Media | 2 | `explanation_cache_key_includes_dossier_model_and_prompt` | Todo |
 | S-011 | Consentimiento explícito antes de enviar el dossier | Media | 2 | `consent_required_before_dossier_is_sent` | Todo |
+
+S-007: RED `ceadc47` con los 4 tests de `dossier_contract` fallando por presupuesto, secretos, inyección en cita, corte UTF-8 y cita insegura; GREEN `e4ee5f4`. Las revisiones Rust y seguridad cerraron el HIGH de citas sin redactar y el MEDIUM de traversal; verificación final con exit 0 en tests, fmt, clippy y diff.
+
+S-008: RED inicial `7faf3df` por módulo `lupa::ollama` ausente, refijado por assertion con un stub. El hardening añadió RED de límite de respuesta y parser HTTP; el seguimiento de seguridad añadió `read_with_deadline_stops_a_slow_local_response`, cuyo RED quedó en `9341af3`. La re-revisión encontró que el reloj nacía tarde: RED `6c664ca` con `remaining_budget_shrinks_across_phases`. GREEN final `41afaa7`: endpoint fijo `http://127.0.0.1:11434`, modelo `llama3.2`, dossier como valor JSON, límite de 1.000.000 bytes, parser HTTP estricto y un único plazo de 30 s compartido por conectar, escribir y leer. `cargo test --all-targets`, `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings` y `git diff --check` → exit 0.
+
+S-009: RED `5638ebc` por módulo `lupa::strict` ausente, refijado por assertion con un stub. La re-revisión de seguridad encontró un HIGH (texto inventado con cita válida ajena) y la Rust pidió soportar citas de directorio sin línea (D-17); ambos RED se vieron fallar y se cerraron en el GREEN `9ac0aac` con 4 tests. Verificación completa con exit 0 en tests, fmt, clippy y diff.
 
 ## EPIC-3 — Lupa: commits, diferencias y revisión
 

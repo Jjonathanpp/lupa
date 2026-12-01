@@ -56,8 +56,8 @@ improvisando durante la implementación: se vuelve a preguntar.
 
 | # | Incógnita | Respuesta |
 |---|---|---|
-| D-29 | ¿Modelo? | `qwen2.5-coder:7b`. Si no está, fallback a `qwen2.5-coder:3b` y luego `llama3.2:3b`. Si no hay Ollama, Radar sigue sin IA. |
-| D-30 | ¿Endpoint? | Solo loopback (`127.0.0.1`, `localhost`, `::1`). Host remoto = error de configuración, código 4. |
+| D-29 | ¿Modelo? | `llama3.2` por defecto, con plazo total de 30 s para conectar, escribir y leer; el timeout de lectura se recalcula con el tiempo restante en cada vuelta, no se reinicia por cada byte. Si falta Ollama o expira, se muestra un error fijo y el Radar se conserva. Sin fallback a otros modelos ni APIs remotas. |
+| D-30 | ¿Endpoint? | Solo `http://127.0.0.1:11434`. Cualquier otra IP, dominio o puerto se rechaza antes de abrir conexión. Cliente HTTP manual por TCP, sin dependencias nuevas. |
 | D-31 | ¿Versión del prompt? | Constante `"v1"`, incluida en la clave de caché de explicación. |
 | D-32 | ¿Consentimiento? | Obligatorio en el hito 2 antes de enviar el dossier; sin consentimiento no se envía nada. |
 | D-33 | ¿Dossier? | Máximo 12.000 caracteres, redactado, tratado como dato y nunca como instrucción. |
