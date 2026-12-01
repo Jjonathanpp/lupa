@@ -276,6 +276,9 @@ fn explanation_cache_save_rejects_junction_parent() {
     let error = save(&data.path, &value, "explicación").unwrap_err();
 
     assert_eq!(error.to_string(), "caché corrupta: explicación inválida");
-    assert!(!outside.path.join("explanation").join(format!("{value}.txt")).exists());
+    assert!(!outside
+        .path
+        .join("explanation")
+        .join(format!("{value}.txt"))
+        .exists());
 }
-
