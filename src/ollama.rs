@@ -18,6 +18,8 @@ pub const PROMPT_VERSION: &str = "v1";
 /// Tope de respuesta del servidor local para no agotar memoria.
 pub const MAX_RESPONSE_BYTES: usize = 1_000_000;
 const AUTHORITY: &str = "127.0.0.1:11434";
+/// Mensaje fijo para cualquier endpoint distinto del permitido.
+pub(crate) const REMOTE_ENDPOINT_REJECTED: &str = "endpoint remoto rechazado";
 const IP: [u8; 4] = [127, 0, 0, 1];
 const PORT: u16 = 11434;
 /// Reglas anti-invención. El dossier se trata como dato, nunca como instrucción.
@@ -34,7 +36,7 @@ pub enum OllamaError {
 impl fmt::Display for OllamaError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::RemoteEndpoint => formatter.write_str("endpoint remoto rechazado"),
+            Self::RemoteEndpoint => formatter.write_str(REMOTE_ENDPOINT_REJECTED),
             Self::ServerMissing => formatter.write_str(SERVER_MISSING),
         }
     }
@@ -50,7 +52,7 @@ struct OllamaResponse {
 /// Pide una explicación al modelo local. El llamador entrega un dossier ya
 /// redactado y limitado por dossier::build (D-33). El dossier viaja como valor
 /// JSON dentro del prompt; la salida se devuelve sin escritura, commit ni auto-fix.
-pub fn generate(
+pub(crate) fn generate(
     endpoint: &str,
     dossier: &str,
     transport: &dyn Fn(&str, &str) -> io::Result<String>,
@@ -80,11 +82,11 @@ pub fn generate(
 
 /// Transporte real: TCP directa a 127.0.0.1:11434, sin crates de red ni secretos.
 /// Rechaza cualquier endpoint distinto del fijo y acota todos los plazos.
-pub fn tcp_transport(endpoint: &str, body: &str) -> io::Result<String> {
+pub(crate) fn tcp_transport(endpoint: &str, body: &str) -> io::Result<String> {
     if endpoint != ENDPOINT {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "endpoint remoto rechazado",
+            REMOTE_ENDPOINT_REJECTED,
         ));
     }
     let address = SocketAddr::from((IP, PORT));
@@ -169,6 +171,13 @@ fn parse_response(text: &str) -> io::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tcp_transport_rejects_remote_endpoint_before_connect() {
+        let error = tcp_transport("http://192.168.1.5:11434", "{}").unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+        assert_eq!(error.to_string(), REMOTE_ENDPOINT_REJECTED);
+    }
 
     #[test]
     fn response_parser_rejects_wrong_status_and_length() {

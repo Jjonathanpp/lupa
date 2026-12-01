@@ -80,3 +80,9 @@ fn server_missing_error_is_fixed() {
     assert!(!error.to_string().contains("sk-transport-canary"));
     assert_eq!(calls.get(), 1);
 }
+#[test]
+fn local_path_requires_consent_before_connecting() {
+    let error = lupa::explanation::explain_local(None, "RADAR-CANARY").unwrap_err();
+    assert_eq!(error, ExplanationError::ConsentRequired);
+    assert_eq!(error.to_string(), CONSENT_REQUIRED);
+}

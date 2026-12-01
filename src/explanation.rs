@@ -1,4 +1,4 @@
-use crate::ollama::{generate, OllamaError, ENDPOINT};
+use crate::ollama::{generate, OllamaError, ENDPOINT, REMOTE_ENDPOINT_REJECTED};
 use sha2::{Digest, Sha256};
 use std::fmt;
 use std::io;
@@ -38,7 +38,7 @@ impl fmt::Display for ExplanationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ConsentRequired => formatter.write_str(CONSENT_REQUIRED),
-            Self::RemoteEndpoint => formatter.write_str("endpoint remoto rechazado"),
+            Self::RemoteEndpoint => formatter.write_str(REMOTE_ENDPOINT_REJECTED),
             Self::ServerMissing => formatter.write_str(crate::ollama::SERVER_MISSING),
         }
     }
@@ -62,12 +62,23 @@ pub fn explain(
     explain_at(ENDPOINT, consent, dossier, transport)
 }
 
-/// Stub temporal: aún no comprueba el permiso, delo el RED por assertion.
+/// Única puerta pública de envío: comprueba el permiso antes de validar el
+/// endpoint, construir el prompt o llamar al transporte. El permiso debe
+/// corresponder al mismo dossier que se va a enviar.
 pub fn explain_at(
     endpoint: &str,
-    _consent: Option<Consent>,
+    consent: Option<Consent>,
     dossier: &str,
     transport: &dyn Fn(&str, &str) -> io::Result<String>,
 ) -> Result<String, ExplanationError> {
+    let consent = consent.ok_or(ExplanationError::ConsentRequired)?;
+    if consent.dossier_hash != hash_dossier(dossier) {
+        return Err(ExplanationError::ConsentRequired);
+    }
     generate(endpoint, dossier, transport).map_err(map_ollama)
+}
+/// Ruta real: usa TCP local, pero pasa por la misma puerta de consentimiento.
+/// No abre ninguna forma pública de enviar el dossier sin permiso.
+pub fn explain_local(consent: Option<Consent>, dossier: &str) -> Result<String, ExplanationError> {
+    explain_at(ENDPOINT, consent, dossier, &crate::ollama::tcp_transport)
 }
