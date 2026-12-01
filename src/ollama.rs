@@ -88,9 +88,10 @@ pub fn tcp_transport(endpoint: &str, body: &str) -> io::Result<String> {
         ));
     }
     let address = SocketAddr::from((IP, PORT));
+    let started = Instant::now();
 
-    let mut stream = TcpStream::connect_timeout(&address, TIMEOUT)?;
-    stream.set_write_timeout(Some(TIMEOUT))?;
+    let mut stream = TcpStream::connect_timeout(&address, remaining_budget(started, TIMEOUT)?)?;
+    stream.set_write_timeout(Some(remaining_budget(started, TIMEOUT)?))?;
 
     let request = format!(
         "POST /api/generate HTTP/1.1\r\nHost: {AUTHORITY}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
@@ -98,15 +99,18 @@ pub fn tcp_transport(endpoint: &str, body: &str) -> io::Result<String> {
     );
     stream.write_all(request.as_bytes())?;
 
-    let raw = read_with_deadline(&mut stream, Instant::now(), TIMEOUT)?;
+    let raw = read_with_deadline(&mut stream, started, TIMEOUT)?;
     let text = String::from_utf8(raw)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "respuesta no UTF-8"))?;
     parse_response(&text)
 }
 
-/// Stub temporal: el test debe fallar por assertion antes de implementar.
-fn remaining_budget(_started: Instant, limit: Duration) -> io::Result<Duration> {
-    Ok(limit)
+/// Devuelve el tiempo que queda de un único presupuesto compartido.
+fn remaining_budget(started: Instant, limit: Duration) -> io::Result<Duration> {
+    limit
+        .checked_sub(started.elapsed())
+        .filter(|rest| !rest.is_zero())
+        .ok_or_else(|| io::Error::other("plazo total agotado"))
 }
 
 /// Lee como máximo MAX_RESPONSE_BYTES dentro de un plazo total.
@@ -121,10 +125,7 @@ fn read_with_deadline(
     let mut chunk = [0u8; 8192];
 
     loop {
-        let remaining = limit
-            .checked_sub(started.elapsed())
-            .filter(|rest| !rest.is_zero())
-            .ok_or_else(|| io::Error::other("plazo total agotado"))?;
+        let remaining = remaining_budget(started, limit)?;
         stream.set_read_timeout(Some(remaining))?;
 
         let read = stream.read(&mut chunk)?;
