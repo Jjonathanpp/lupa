@@ -33,6 +33,11 @@ path = "tests/strict_contract.rs"
 [[test]]
 name = "ollama_contract"
 path = "tests/ollama_contract.rs"
+
+[[test]]
+name = "explanation_cache_contract"
+path = "tests/explanation_cache_contract.rs"
+
 [[test]]
 name = "consent_contract"
 path = "tests/consent_contract.rs"
