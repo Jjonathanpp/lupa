@@ -1,12 +1,19 @@
 use crate::evidence::hex;
 use sha2::{Digest, Sha256};
 
-/// Stub temporal: ignora modelo y versión del prompt. El contrato debe fallar
-/// para que el RED quede fijado por assertion antes de implementar la clave.
-pub fn key(fingerprint: &str, dossier: &str, _model: &str, _prompt_version: &str) -> String {
+/// Prefijo fijo: separa este uso del resto de hashes del proyecto.
+const DOMAIN: &[u8] = b"lupa-explanation-v1";
+
+/// Clave estable de la caché de explicación. Incluye huella del repo, dossier,
+/// modelo y versión del prompt. Cada campo lleva su longitud en big-endian para
+/// que dos tuple distintos no puedan producir la misma concatenación.
+/// La salida es siempre hex minúsculo de 64 caracteres, sin rutas ni datos.
+pub fn key(fingerprint: &str, dossier: &str, model: &str, prompt_version: &str) -> String {
     let mut hasher = Sha256::new();
-    hasher.update(fingerprint.as_bytes());
-    hasher.update([0u8]);
-    hasher.update(dossier.as_bytes());
+    hasher.update(DOMAIN);
+    for field in [fingerprint, dossier, model, prompt_version] {
+        hasher.update((field.len() as u64).to_be_bytes());
+        hasher.update(field.as_bytes());
+    }
     hex(&hasher.finalize())
 }
