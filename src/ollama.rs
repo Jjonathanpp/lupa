@@ -104,6 +104,11 @@ pub fn tcp_transport(endpoint: &str, body: &str) -> io::Result<String> {
     parse_response(&text)
 }
 
+/// Stub temporal: el test debe fallar por assertion antes de implementar.
+fn remaining_budget(_started: Instant, limit: Duration) -> io::Result<Duration> {
+    Ok(limit)
+}
+
 /// Lee como máximo MAX_RESPONSE_BYTES dentro de un plazo total.
 /// El timeout de read se recalcula con el tiempo restante en cada vuelta,
 /// así un servidor que gotea bytes no puede extender la espera indefinidamente.
@@ -174,6 +179,20 @@ mod tests {
         assert_eq!(
             parse_response("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}").unwrap(),
             "{}"
+        );
+    }
+
+    #[test]
+    fn remaining_budget_shrinks_across_phases() {
+        let started = Instant::now();
+        let first = remaining_budget(started, Duration::from_millis(50)).unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        let second = remaining_budget(started, Duration::from_millis(50)).unwrap();
+        assert!(second < first, "las fases deben compartir el mismo reloj");
+        std::thread::sleep(Duration::from_millis(5));
+        assert!(
+            remaining_budget(started, Duration::from_millis(10)).is_err(),
+            "un presupuesto agotado debe fallar antes de la siguiente fase"
         );
     }
 
