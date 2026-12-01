@@ -1,18 +1,81 @@
-use crate::errors::Result;
+use crate::errors::{LupaError, Result};
 use crate::evidence::hex;
 use sha2::{Digest, Sha256};
-use std::path::Path;
+use std::fs;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 
 /// Prefijo fijo: separa este uso del resto de hashes del proyecto.
 const DOMAIN: &[u8] = b"lupa-explanation-v1";
 
-/// Stub temporal: la caché aún no guarda ni lee. El contrato debe fallar.
-pub fn load(_data_dir: &Path, _key: &str) -> Result<Option<String>> {
-    Ok(None)
+/// Una explicación nunca supera este tamaño en la caché local.
+const MAX_EXPLANATION_BYTES: usize = 1_000_000;
+
+/// Texto fijo para no filtrar rutas ni contenido del repo.
+fn invalid_explanation() -> LupaError {
+    LupaError::CorruptCache("explicación inválida".to_string())
 }
 
-/// Stub temporal: la caché aún no guarda ni lee. El contrato debe fallar.
-pub fn save(_data_dir: &Path, _key: &str, _text: &str) -> Result<()> {
+/// Solo acepta la salida de `key`: 64 hex minúsculas. Así ninguna clave
+/// puede traversar directorios ni escapar de `cache/explanation`.
+fn is_safe_key(key: &str) -> bool {
+    key.len() == 64
+        && key
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn explanation_path(data_dir: &Path, key: &str) -> Result<PathBuf> {
+    if !is_safe_key(key) {
+        return Err(invalid_explanation());
+    }
+    Ok(data_dir
+        .join("cache")
+        .join("explanation")
+        .join(format!("{key}.txt")))
+}
+
+/// Comprueba que la entrada exista y sea un archivo normal, nunca un enlace.
+/// Un enlace podría sacar la lectura o la escritura de `data_dir`.
+fn existing_regular_file(path: &Path) -> Result<bool> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => Err(invalid_explanation()),
+        Ok(metadata) if metadata.is_file() => Ok(true),
+        Ok(_) => Err(invalid_explanation()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// Devuelve la explicación guardada solo si la clave es segura, el archivo es
+/// regular, el tamaño es válido y el contenido es UTF-8. Un archivo ausente
+/// es un miss normal; cualquier otra anomalía falla cerrado.
+pub fn load(data_dir: &Path, key: &str) -> Result<Option<String>> {
+    let path = explanation_path(data_dir, key)?;
+    if !existing_regular_file(&path)? {
+        return Ok(None);
+    }
+    let bytes = fs::read(&path)?;
+    if bytes.len() > MAX_EXPLANATION_BYTES {
+        return Err(invalid_explanation());
+    }
+    let text = String::from_utf8(bytes).map_err(|_| invalid_explanation())?;
+    Ok(Some(text))
+}
+
+/// Guarda una explicación bajo su clave. Rechaza claves inseguras, tamaños
+/// desproporcionados y destinos que no sean archivos normales.
+pub fn save(data_dir: &Path, key: &str, text: &str) -> Result<()> {
+    if text.len() > MAX_EXPLANATION_BYTES {
+        return Err(LupaError::CorruptCache(
+            "explicación demasiado larga".to_string(),
+        ));
+    }
+    let path = explanation_path(data_dir, key)?;
+    existing_regular_file(&path)?;
+    let parent = path.parent().unwrap_or(data_dir);
+    fs::create_dir_all(parent)?;
+    fs::write(path, text.as_bytes())?;
     Ok(())
 }
 
@@ -28,4 +91,23 @@ pub fn key(fingerprint: &str, dossier: &str, model: &str, prompt_version: &str) 
         hasher.update(field.as_bytes());
     }
     hex(&hasher.finalize())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_safe_key, MAX_EXPLANATION_BYTES};
+
+    #[test]
+    fn safe_key_only_accepts_fixed_lowercase_hex() {
+        assert!(is_safe_key(&"a".repeat(64)));
+        assert!(is_safe_key(&"9f".repeat(32)));
+        assert!(!is_safe_key(&"A".repeat(64)));
+        assert!(!is_safe_key(&"a".repeat(63)));
+        assert!(!is_safe_key("../../escape"));
+    }
+
+    #[test]
+    fn explanation_limit_is_one_megabyte() {
+        assert_eq!(MAX_EXPLANATION_BYTES, 1_000_000);
+    }
 }
