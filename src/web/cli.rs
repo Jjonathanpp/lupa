@@ -99,6 +99,27 @@ mod tests {
         };
         assert!(!expected.serve);
         assert_eq!(expected.port, 7878);
+        assert!(!expected.explain);
+        assert!(!expected.yes);
+    }
+
+    #[test]
+    fn parse_args_from_accepts_explain_and_consent_flags() {
+        let args = super::parse_args_from(["--repo", "demo", "--explain", "--yes"])
+            .expect("parsear flags");
+
+        assert_eq!(args.repo, std::path::PathBuf::from("demo"));
+        assert!(args.explain);
+        assert!(args.yes);
+        assert!(!args.serve);
+    }
+
+    #[test]
+    fn explain_without_yes_keeps_consent_unset() {
+        let args = super::parse_args_from(["--explain"]).expect("parsear flags");
+
+        assert!(args.explain);
+        assert!(!args.yes);
     }
 
     #[cfg(windows)]
