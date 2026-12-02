@@ -1,4 +1,5 @@
 use lupa::errors::LupaError;
+use lupa::explain_cli::run_explain_local;
 use lupa::git::GitProvider;
 use lupa::panel::{apply_key, render_startup_panel};
 use lupa::web::cli::parse_args;
@@ -12,6 +13,26 @@ use std::process::ExitCode;
 fn fail(error: &LupaError) -> ExitCode {
     eprintln!("{error}");
     ExitCode::from(error.exit_code() as u8)
+}
+
+/// Misma prioridad que la web: override, LUPA_DATA_DIR, plataforma. Si no
+/// hay ninguno, falla cerrado sin inventar una ruta dentro del repo.
+fn run_cli_explain(repo: PathBuf, explicit: Option<PathBuf>, approved: bool) -> ExitCode {
+    let env_dir = env::var_os("LUPA_DATA_DIR").map(PathBuf::from);
+    let platform = platform_data_dir();
+    let Some(data_dir) = explicit.or(env_dir).or(platform) else {
+        return fail(&LupaError::InvalidConfig(
+            "sin directorio de datos".to_string(),
+        ));
+    };
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    let stderr = io::stderr();
+    let mut err = stderr.lock();
+    match run_explain_local(&repo, &data_dir, approved, &mut out, &mut err) {
+        Ok(code) => ExitCode::from(code as u8),
+        Err(_) => ExitCode::from(1),
+    }
 }
 
 fn run_web(repo: PathBuf, port: u16, override_dir: Option<PathBuf>) -> ExitCode {
@@ -46,6 +67,9 @@ fn main() -> ExitCode {
         Ok(args) => args,
         Err(error) => return fail(&error),
     };
+    if args.explain {
+        return run_cli_explain(args.repo, args.data_dir, args.yes);
+    }
     if args.serve {
         return run_web(args.repo, args.port, args.data_dir);
     }

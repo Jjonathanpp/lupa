@@ -10,6 +10,8 @@ pub struct Args {
     pub serve: bool,
     pub port: u16,
     pub data_dir: Option<PathBuf>,
+    pub explain: bool,
+    pub yes: bool,
 }
 
 /// Parseo manual: mantiene el panel por líneas y no añade dependencias.
@@ -30,6 +32,8 @@ where
     let mut serve = false;
     let mut port = DEFAULT_PORT;
     let mut data_dir = None;
+    let mut explain = false;
+    let mut yes = false;
     let mut args = args.into_iter();
 
     while let Some(arg) = args.next() {
@@ -43,6 +47,8 @@ where
                 repo = PathBuf::from(value);
             }
             "--serve" => serve = true,
+            "--explain" => explain = true,
+            "--yes" => yes = true,
             "--port" => {
                 let value = args
                     .next()
@@ -72,6 +78,8 @@ where
         serve,
         port,
         data_dir,
+        explain,
+        yes,
     })
 }
 
@@ -86,6 +94,8 @@ mod tests {
             serve: false,
             port: 7878,
             data_dir: None,
+            explain: false,
+            yes: false,
         };
         assert!(!expected.serve);
         assert_eq!(expected.port, 7878);

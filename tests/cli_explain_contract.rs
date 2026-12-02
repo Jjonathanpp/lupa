@@ -58,28 +58,28 @@ fn explain_with_consent_prints_validated_text_and_reuses_cache() {
     let ok = |endpoint: &str, body: &str| {
         calls.set(calls.get() + 1);
         assert_eq!(endpoint, ENDPOINT);
-        assert!(body.contains("Cargo.toml"), "el dossier debe llevar el manifiesto: {body}");
+        assert!(
+            body.contains("Cargo.toml"),
+            "el dossier debe llevar el manifiesto: {body}"
+        );
         Ok(r#"{"response":"El proyecto es demo [README.md:1]"}"#.to_string())
     };
     let before = snapshot_files(&repo.path);
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
 
-    let code = run_explain(
-        &repo.path,
-        &data.path,
-        true,
-        &ok,
-        &mut stdout,
-        &mut stderr,
-    )
-    .expect("escribir salida no debe fallar");
+    let code = run_explain(&repo.path, &data.path, true, &ok, &mut stdout, &mut stderr)
+        .expect("escribir salida no debe fallar");
 
     assert_eq!(code, 0);
     assert_eq!(text(stdout), "El proyecto es demo [README.md:1]\n");
     assert_eq!(text(stderr), "");
     assert_eq!(calls.get(), 1);
-    assert_eq!(snapshot_files(&repo.path), before, "el repo no debe cambiar");
+    assert_eq!(
+        snapshot_files(&repo.path),
+        before,
+        "el repo no debe cambiar"
+    );
 
     let forbidden = |_: &str, _: &str| {
         calls.set(calls.get() + 1);

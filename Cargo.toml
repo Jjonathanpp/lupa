@@ -41,3 +41,15 @@ path = "tests/explanation_cache_contract.rs"
 [[test]]
 name = "consent_contract"
 path = "tests/consent_contract.rs"
+
+[[test]]
+name = "cli_explain_process"
+path = "tests/cli_explain_process.rs"
+
+[[test]]
+name = "cli_explain_contract"
+path = "tests/cli_explain_contract.rs"
+
+[[test]]
+name = "strict_text_contract"
+path = "tests/strict_text_contract.rs"
