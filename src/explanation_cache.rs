@@ -109,7 +109,7 @@ pub fn save(data_dir: &Path, key: &str, text: &str) -> Result<()> {
     let parent = path.parent().unwrap_or(data_dir);
     fs::create_dir_all(parent)?;
     ensure_cache_directories(data_dir, false)?;
-    fs::write(path, text.as_bytes())?;
+    crate::cache_guard::write_atomic(&path, text.as_bytes())?;
     Ok(())
 }
 

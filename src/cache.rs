@@ -78,6 +78,9 @@ pub fn read_cached(repo: &Path, data_dir: &Path, current: &GitFacts) -> Result<O
     if !path.is_file() {
         return Ok(None);
     }
+    if !crate::cache_guard::is_plain_file(&path)? {
+        return Err(cache_unavailable());
+    }
     let bytes = fs::read(&path)?;
     let mut card: RadarCard = serde_json::from_slice(&bytes)
         .map_err(|_| LupaError::CorruptCache("ficha invalida".to_string()))?;
@@ -107,11 +110,11 @@ pub fn read_cached(repo: &Path, data_dir: &Path, current: &GitFacts) -> Result<O
 
 fn read_index(repo: &Path, data_dir: &Path) -> Result<Option<CacheIndex>> {
     let path = index_path(repo, data_dir)?;
+    if !crate::cache_guard::is_plain_file(&path)? {
+        return Err(cache_unavailable());
+    }
     if !path.exists() {
         return Ok(None);
-    }
-    if !path.is_file() {
-        return Err(LupaError::CorruptCache("indice invalido".to_string()));
     }
     let bytes = fs::read(&path)?;
     let index = serde_json::from_slice(&bytes)
@@ -125,14 +128,17 @@ fn save(data_dir: &Path, card: &RadarCard, git: &GitFacts, index: PathBuf) -> Re
     fs::create_dir_all(path.parent().unwrap_or(data_dir))?;
     fs::create_dir_all(index.parent().unwrap_or(data_dir))?;
     ensure_cache_dirs(data_dir, false)?;
+    if !crate::cache_guard::is_plain_file(&path)? || !crate::cache_guard::is_plain_file(&index)? {
+        return Err(cache_unavailable());
+    }
     let clean = card.redacted();
-    fs::write(path, serde_json::to_vec_pretty(&clean)?)?;
+    crate::cache_guard::write_atomic(&path, &serde_json::to_vec_pretty(&clean)?)?;
     let entry = CacheIndex {
         fingerprint: clean.fingerprint.clone(),
         head_full: git.head_full.clone(),
         dirty: git.dirty,
     };
-    fs::write(index, serde_json::to_vec(&entry)?)?;
+    crate::cache_guard::write_atomic(&index, &serde_json::to_vec(&entry)?)?;
     Ok(())
 }
 
