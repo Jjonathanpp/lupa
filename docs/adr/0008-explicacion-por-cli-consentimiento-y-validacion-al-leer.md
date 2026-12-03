@@ -32,6 +32,10 @@ explicación; el panel y la web siguen sin hacerlo.
   ni se pide confirmación en pantalla antes de enviarlo.
 - El panel (tecla `1`) y la web no cambian; `--serve` sigue sirviendo solo el
   Radar.
+- Las hojas de caché (Radar y explicación) se escriben con
+  `cache_guard::write_atomic`: archivo nuevo en el directorio ya validado y
+  renombrado encima. Un symlink o enlace duro plantado en la hoja se
+  reemplaza, no se sigue, así que la escritura no sale de `<data_dir>`.
 
 ## Alternativas rechazadas
 
@@ -64,6 +68,7 @@ explicación; el panel y la web siguen sin hacerlo.
   instalados), prueba real con Ollama (no instalado) y push (no autorizado).
 - Evidencia: `0c63a36` (RED), `4cb859b` (GREEN), `19c9e42` (guardas de
   flags después del GREEN, sin RED propio), `96ad4c6`/`ef6ed48` (junction
-  del Radar y consentimiento antes de `data_dir`) y `c0a737b` (hallazgos de
+  del Radar y consentimiento antes de `data_dir`), `c0a737b` (hallazgos de
   la revisión Rust: cita única al final, stopwords, respuesta vacía y error
-  de E/S fijo). Ver `docs/tdd-evidence.md`.
+  de E/S fijo) y `5046ca1`/`9aaa430` (hoja enlazada y escritura atómica).
+  Ver `docs/tdd-evidence.md`.
