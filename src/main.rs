@@ -1,5 +1,6 @@
 use lupa::errors::LupaError;
 use lupa::explain_cli::run_explain_local;
+use lupa::explanation::CONSENT_REQUIRED;
 use lupa::git::GitProvider;
 use lupa::panel::{apply_key, render_startup_panel};
 use lupa::web::cli::parse_args;
@@ -18,6 +19,12 @@ fn fail(error: &LupaError) -> ExitCode {
 /// Misma prioridad que la web: override, LUPA_DATA_DIR, plataforma. Si no
 /// hay ninguno, falla cerrado sin inventar una ruta dentro del repo.
 fn run_cli_explain(repo: PathBuf, explicit: Option<PathBuf>, approved: bool) -> ExitCode {
+    // El consentimiento gana a cualquier configuración: sin `--yes` no se
+    // resuelve el data dir, no se lee la caché y no se abre la red.
+    if !approved {
+        eprint!("{CONSENT_REQUIRED}");
+        return ExitCode::from(1);
+    }
     let env_dir = env::var_os("LUPA_DATA_DIR").map(PathBuf::from);
     let platform = platform_data_dir();
     let Some(data_dir) = explicit.or(env_dir).or(platform) else {

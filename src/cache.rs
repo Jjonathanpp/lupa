@@ -45,8 +45,29 @@ where
     Ok(card)
 }
 
+/// Texto fijo: un enlace en la caché radar nunca debe sacar la lectura ni
+/// la escritura de `data_dir`.
+fn cache_unavailable() -> LupaError {
+    LupaError::CorruptCache("caché no disponible".to_string())
+}
+
+/// Rechaza enlaces en `cache`, `cache/radar` y `cache/radar/latest`.
+fn ensure_cache_dirs(data_dir: &Path, missing_is_ok: bool) -> Result<()> {
+    for path in [
+        data_dir.join("cache"),
+        data_dir.join("cache").join("radar"),
+        data_dir.join("cache").join("radar").join("latest"),
+    ] {
+        if !crate::cache_guard::is_plain_directory(&path, missing_is_ok)? {
+            return Err(cache_unavailable());
+        }
+    }
+    Ok(())
+}
+
 /// Lector directo: valida identidad, git, contenido y redaccion antes de servir.
 pub fn read_cached(repo: &Path, data_dir: &Path, current: &GitFacts) -> Result<Option<RadarCard>> {
+    ensure_cache_dirs(data_dir, true)?;
     let Some(index) = read_index(repo, data_dir)? else {
         return Ok(None);
     };
@@ -100,8 +121,10 @@ fn read_index(repo: &Path, data_dir: &Path) -> Result<Option<CacheIndex>> {
 
 fn save(data_dir: &Path, card: &RadarCard, git: &GitFacts, index: PathBuf) -> Result<()> {
     let path = safe_card_path(data_dir, &card.fingerprint)?;
+    ensure_cache_dirs(data_dir, true)?;
     fs::create_dir_all(path.parent().unwrap_or(data_dir))?;
     fs::create_dir_all(index.parent().unwrap_or(data_dir))?;
+    ensure_cache_dirs(data_dir, false)?;
     let clean = card.redacted();
     fs::write(path, serde_json::to_vec_pretty(&clean)?)?;
     let entry = CacheIndex {
@@ -114,6 +137,7 @@ fn save(data_dir: &Path, card: &RadarCard, git: &GitFacts, index: PathBuf) -> Re
 }
 
 fn remove_index(repo: &Path, data_dir: &Path) -> Result<()> {
+    ensure_cache_dirs(data_dir, true)?;
     let path = index_path(repo, data_dir)?;
     match fs::remove_file(path) {
         Ok(()) => Ok(()),

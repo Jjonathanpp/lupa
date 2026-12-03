@@ -39,12 +39,10 @@ fn explanation_path(data_dir: &Path, key: &str) -> Result<PathBuf> {
 /// en `cache` o `cache/explanation` sacaría la lectura o la escritura de
 /// `data_dir`, así que se rechaza antes de crear o abrir archivos.
 fn ensure_plain_directory(path: &Path, missing_is_ok: bool) -> Result<()> {
-    match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.file_type().is_symlink() => Err(invalid_explanation()),
-        Ok(metadata) if metadata.is_dir() => Ok(()),
-        Ok(_) => Err(invalid_explanation()),
-        Err(error) if missing_is_ok && error.kind() == ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error.into()),
+    if crate::cache_guard::is_plain_directory(path, missing_is_ok)? {
+        Ok(())
+    } else {
+        Err(invalid_explanation())
     }
 }
 
