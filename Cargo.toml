@@ -53,3 +53,7 @@ path = "tests/cli_explain_contract.rs"
 [[test]]
 name = "strict_text_contract"
 path = "tests/strict_text_contract.rs"
+
+[[test]]
+name = "cache_junction_contract"
+path = "tests/cache_junction_contract.rs"
