@@ -67,3 +67,44 @@ fn radar_cache_rejects_junction_parent_instead_of_writing_outside() {
         "la caché radar no debe atravesar el junction"
     );
 }
+
+#[test]
+fn radar_cache_replaces_hard_linked_leaf_instead_of_overwriting_outside() {
+    let repo = seed_repo();
+    let data = TempRepo::new();
+    let outside = TempRepo::new();
+    let git = GitProvider::new(&repo.path).expect("git");
+    let card = radar::build_card(&repo.path, &git).expect("ficha");
+    let leaf = data
+        .path
+        .join("cache")
+        .join("radar")
+        .join(format!("{}.json", card.fingerprint));
+    let victim = outside.path.join("victima.json");
+    std::fs::create_dir_all(leaf.parent().unwrap()).unwrap();
+    std::fs::write(&victim, b"contenido original").unwrap();
+    std::fs::hard_link(&victim, &leaf).expect("enlace duro");
+
+    let result = cache::load_or_build(&repo.path, &git, &data.path, || {
+        radar::build_card(&repo.path, &git)
+    });
+
+    assert_eq!(
+        std::fs::read(&victim).unwrap(),
+        b"contenido original",
+        "la caché no debe sobrescribir el archivo enlazado"
+    );
+    let saved = std::fs::read(&leaf).expect("la caché debe escribir su propia entrada");
+    assert!(
+        String::from_utf8_lossy(&saved).contains(&card.fingerprint),
+        "la entrada guardada debe ser la ficha, no el archivo enlazado"
+    );
+    assert!(
+        !std::fs::symlink_metadata(&leaf)
+            .unwrap()
+            .file_type()
+            .is_symlink(),
+        "la hoja debe quedar como archivo normal"
+    );
+    assert!(result.is_ok(), "la escritura atómica debe completarse");
+}
