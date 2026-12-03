@@ -73,6 +73,12 @@ where
         }
     }
 
+    if yes && !explain {
+        return Err(LupaError::InvalidConfig(
+            "--yes requiere --explain".to_string(),
+        ));
+    }
+
     Ok(Args {
         repo,
         serve,
@@ -132,6 +138,16 @@ mod tests {
     fn invalid_arg() -> std::ffi::OsString {
         use std::os::unix::ffi::OsStringExt;
         std::ffi::OsString::from_vec(vec![0xff])
+    }
+
+    #[test]
+    fn parse_args_from_rejects_yes_without_explain() {
+        let error = super::parse_args_from(["--repo", "demo", "--yes"]).unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "configuración inválida: --yes requiere --explain"
+        );
     }
 
     #[test]

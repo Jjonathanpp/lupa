@@ -56,7 +56,11 @@ pub fn run_explain<W: Write, E: Write>(
 }
 
 fn write_lupa_error<E: Write>(stderr: &mut E, error: &LupaError) -> io::Result<i32> {
-    writeln!(stderr, "{error}")?;
+    match error {
+        // El texto del SO puede incluir rutas del repo o del disco.
+        LupaError::Io(_) => writeln!(stderr, "entrada/salida no disponible")?,
+        other => writeln!(stderr, "{other}")?,
+    }
     Ok(error.exit_code())
 }
 
@@ -87,4 +91,24 @@ pub fn run_explain_local<W: Write, E: Write>(
         stdout,
         stderr,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::write_lupa_error;
+    use crate::errors::LupaError;
+
+    #[test]
+    fn io_errors_are_replaced_by_a_fixed_message() {
+        let error = LupaError::Io(std::io::Error::other("C:/secreto/archivo"));
+        let mut out = Vec::new();
+
+        let code = write_lupa_error(&mut out, &error).unwrap();
+
+        assert_eq!(code, 1);
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "entrada/salida no disponible\n"
+        );
+    }
 }

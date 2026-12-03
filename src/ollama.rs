@@ -77,6 +77,9 @@ pub(crate) fn generate(
     let raw = transport(ENDPOINT, &body).map_err(|_| OllamaError::ServerMissing)?;
     let parsed: OllamaResponse =
         serde_json::from_str(&raw).map_err(|_| OllamaError::ServerMissing)?;
+    if parsed.response.trim().is_empty() {
+        return Err(OllamaError::ServerMissing);
+    }
     Ok(parsed.response)
 }
 
@@ -189,6 +192,21 @@ mod tests {
         assert_eq!(
             parse_response("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}").unwrap(),
             "{}"
+        );
+    }
+
+    #[test]
+    fn generate_rejects_empty_or_blank_model_response() {
+        let empty = |_endpoint: &str, _body: &str| Ok("{\"response\":\"\"}".to_string());
+        assert_eq!(
+            generate(ENDPOINT, "dossier", &empty).unwrap_err(),
+            OllamaError::ServerMissing
+        );
+
+        let blank = |_endpoint: &str, _body: &str| Ok("{\"response\":\"   \\n\"}".to_string());
+        assert_eq!(
+            generate(ENDPOINT, "dossier", &blank).unwrap_err(),
+            OllamaError::ServerMissing
         );
     }
 

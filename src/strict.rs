@@ -33,6 +33,9 @@ fn validate_one(repo: &Path, claim: &Claim) -> Claim {
 /// Adaptador para texto libre: convierte cada línea con cita en una Claim y
 /// aplica el mismo validador estricto. Nunca interpreta el texto como orden.
 pub fn validate_text(repo: &Path, text: &str) -> String {
+    if text.trim().is_empty() {
+        return UNKNOWN.to_string();
+    }
     let claims: Vec<Claim> = text
         .lines()
         .filter(|line| !line.trim().is_empty())
@@ -48,7 +51,7 @@ pub fn validate_text(repo: &Path, text: &str) -> String {
     validate(repo, &claims)
         .into_iter()
         .map(|claim| match claim.evidence.first() {
-            Some(reference) => format!("{} [{}]", claim.text, render(reference)),
+            Some(reference) => format!("{} [{}]", claim.text, redact(&render(reference))),
             None => claim.text,
         })
         .collect::<Vec<_>>()
@@ -59,10 +62,18 @@ pub fn validate_text(repo: &Path, text: &str) -> String {
 /// resto se considera texto de la afirmación. Una cita inválida se deja como
 /// evidencia y validate la convierte en «no lo sé».
 fn parse_line(line: &str) -> (&str, Vec<EvidenceRef>) {
-    let trimmed = line.trim();
+    // El punto final es habitual en una frase, no parte de la cita.
+    let trimmed = line
+        .trim()
+        .trim_end_matches(|character: char| !character.is_alphanumeric() && character != ']');
     let (Some(open), true) = (trimmed.rfind('['), trimmed.ends_with(']')) else {
         return (trimmed, Vec::new());
     };
+    // Solo se acepta una cita al final. Cualquier corchete anterior podría ser
+    // otra cita inventada que la válida del final blanquearía.
+    if trimmed[..open].contains('[') || trimmed[..open].contains(']') {
+        return (trimmed, Vec::new());
+    }
     let inner = &trimmed[open + 1..trimmed.len() - 1];
     if inner.is_empty() || inner.contains('[') || inner.contains(']') {
         return (trimmed, Vec::new());
@@ -130,10 +141,16 @@ fn shares_word(claim: &str, cited: &str) -> bool {
     words(cited).iter().any(|word| claim_words.contains(word))
 }
 
+/// Palabras que no prueban nada por sí solas: aparecen en casi cualquier
+/// línea y permitirían blanquear una afirmación inventada.
+const STOPWORDS: &[&str] = &[
+    "este", "esta", "para", "como", "todo", "solo", "desde", "cuando", "donde", "sobre", "entre",
+];
+
 fn words(text: &str) -> HashSet<String> {
     text.to_lowercase()
         .split(|character: char| !character.is_alphanumeric())
-        .filter(|word| word.chars().count() >= 4)
+        .filter(|word| word.chars().count() >= 4 && !STOPWORDS.contains(word))
         .map(|word| word.to_string())
         .collect()
 }
