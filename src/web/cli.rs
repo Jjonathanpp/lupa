@@ -4,8 +4,16 @@ use std::env;
 use std::ffi::OsStr;
 use std::path::PathBuf;
 
+#[derive(Debug, PartialEq, Eq, Clone)]
+pub enum Command {
+    Commits,
+    Compare { from: String, to: String },
+    Diff { from: String, to: String },
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Args {
+    pub command: Option<Command>,
     pub repo: PathBuf,
     pub serve: bool,
     pub port: u16,
@@ -28,13 +36,43 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
+    let mut command = None;
     let mut repo = PathBuf::from(".");
     let mut serve = false;
     let mut port = DEFAULT_PORT;
     let mut data_dir = None;
     let mut explain = false;
     let mut yes = false;
-    let mut args = args.into_iter();
+    let mut args = args.into_iter().peekable();
+
+    // Subcomando opcional al inicio (hito 3+). Mantiene compatibilidad con flags.
+    if let Some(first) = args.peek() {
+        let first_str = first.as_ref().to_str().ok_or_else(invalid_argument)?;
+        match first_str {
+            "commits" => {
+                command = Some(Command::Commits);
+                args.next();
+            }
+            "compare" => {
+                command = Some(Command::Compare {
+                    from: String::new(),
+                    to: String::new(),
+                });
+                args.next();
+            }
+            "diff" => {
+                command = Some(Command::Diff {
+                    from: String::new(),
+                    to: String::new(),
+                });
+                args.next();
+            }
+            _ => {}
+        }
+    }
+
+    let mut compare_from: Option<String> = None;
+    let mut compare_to: Option<String> = None;
 
     while let Some(arg) = args.next() {
         let arg = arg.as_ref().to_str().ok_or_else(invalid_argument)?;
@@ -65,6 +103,20 @@ where
                 let value = value.as_ref().to_str().ok_or_else(invalid_argument)?;
                 data_dir = Some(PathBuf::from(value));
             }
+            "--from" => {
+                let value = args
+                    .next()
+                    .ok_or_else(|| LupaError::InvalidConfig("--from sin valor".to_string()))?;
+                let value = value.as_ref().to_str().ok_or_else(invalid_argument)?;
+                compare_from = Some(value.to_string());
+            }
+            "--to" => {
+                let value = args
+                    .next()
+                    .ok_or_else(|| LupaError::InvalidConfig("--to sin valor".to_string()))?;
+                let value = value.as_ref().to_str().ok_or_else(invalid_argument)?;
+                compare_to = Some(value.to_string());
+            }
             other => {
                 return Err(LupaError::InvalidConfig(format!(
                     "argumento no reconocido: {other}"
@@ -78,8 +130,42 @@ where
             "--yes requiere --explain".to_string(),
         ));
     }
+    match &command {
+        Some(Command::Compare { .. }) => {
+            let from = compare_from.ok_or_else(|| {
+                LupaError::InvalidConfig("--from es obligatorio para compare".to_string())
+            })?;
+            let to = compare_to.ok_or_else(|| {
+                LupaError::InvalidConfig("--to es obligatorio para compare".to_string())
+            })?;
+            command = Some(Command::Compare { from, to });
+        }
+        Some(Command::Diff { .. }) => {
+            let from = compare_from.ok_or_else(|| {
+                LupaError::InvalidConfig("--from es obligatorio para diff".to_string())
+            })?;
+            let to = compare_to.ok_or_else(|| {
+                LupaError::InvalidConfig("--to es obligatorio para diff".to_string())
+            })?;
+            command = Some(Command::Diff { from, to });
+        }
+        _ => {
+            if compare_from.is_some() || compare_to.is_some() {
+                return Err(LupaError::InvalidConfig(
+                    "--from/--to requieren compare".to_string(),
+                ));
+            }
+        }
+    }
+
+    if command.is_some() && (serve || explain || yes || data_dir.is_some()) {
+        return Err(LupaError::InvalidConfig(
+            "subcomando no acepta esas banderas".to_string(),
+        ));
+    }
 
     Ok(Args {
+        command,
         repo,
         serve,
         port,
@@ -96,6 +182,7 @@ mod tests {
     #[test]
     fn args_defaults_keep_the_line_panel() {
         let expected = Args {
+            command: None,
             repo: std::path::PathBuf::from("."),
             serve: false,
             port: 7878,

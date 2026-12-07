@@ -3,7 +3,7 @@ use lupa::explain_cli::run_explain_local;
 use lupa::explanation::CONSENT_REQUIRED;
 use lupa::git::GitProvider;
 use lupa::panel::{apply_key, render_startup_panel};
-use lupa::web::cli::parse_args;
+use lupa::web::cli::{parse_args, Command};
 use lupa::web::config::{platform_data_dir, resolve_data_dir, WebConfig};
 use lupa::web::server::serve;
 use std::env;
@@ -69,11 +69,72 @@ fn run_web(repo: PathBuf, port: u16, override_dir: Option<PathBuf>) -> ExitCode 
     }
 }
 
+fn run_commits(repo: PathBuf) -> ExitCode {
+    let git = match GitProvider::new(&repo) {
+        Ok(git) => git,
+        Err(error) => return fail(&error),
+    };
+    let commits = match git.list_commits() {
+        Ok(commits) => commits,
+        Err(error) => return fail(&error),
+    };
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    for commit in commits {
+        if writeln!(out, "{} {}", commit.short_hash, commit.subject).is_err() {
+            return ExitCode::from(1);
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+fn run_compare(repo: PathBuf, from: &str, to: &str) -> ExitCode {
+    let git = match GitProvider::new(&repo) {
+        Ok(git) => git,
+        Err(error) => return fail(&error),
+    };
+    let files = match git.compare_refs(from, to) {
+        Ok(files) => files,
+        Err(error) => return fail(&error),
+    };
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    for file in files {
+        if writeln!(out, "{file}").is_err() {
+            return ExitCode::from(1);
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+fn run_diff(repo: PathBuf, from: &str, to: &str) -> ExitCode {
+    let git = match GitProvider::new(&repo) {
+        Ok(git) => git,
+        Err(error) => return fail(&error),
+    };
+    let diff = match git.diff_unified(from, to) {
+        Ok(diff) => diff,
+        Err(error) => return fail(&error),
+    };
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    if write!(out, "{}", diff.render()).is_err() {
+        return ExitCode::from(1);
+    }
+    ExitCode::SUCCESS
+}
+
 fn main() -> ExitCode {
     let args = match parse_args() {
         Ok(args) => args,
         Err(error) => return fail(&error),
     };
+    match args.command {
+        Some(Command::Commits) => return run_commits(args.repo),
+        Some(Command::Compare { from, to }) => return run_compare(args.repo, &from, &to),
+        Some(Command::Diff { from, to }) => return run_diff(args.repo, &from, &to),
+        None => {}
+    }
     if args.explain {
         return run_cli_explain(args.repo, args.data_dir, args.yes);
     }

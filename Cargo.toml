@@ -57,3 +57,31 @@ path = "tests/strict_text_contract.rs"
 [[test]]
 name = "cache_junction_contract"
 path = "tests/cache_junction_contract.rs"
+
+[[test]]
+name = "commits_contract"
+path = "tests/commits_contract.rs"
+
+[[test]]
+name = "cli_commits_process"
+path = "tests/cli_commits_process.rs"
+
+[[test]]
+name = "commits_redaction_contract"
+path = "tests/commits_redaction_contract.rs"
+
+[[test]]
+name = "compare_refs_contract"
+path = "tests/compare_refs_contract.rs"
+
+[[test]]
+name = "cli_compare_process"
+path = "tests/cli_compare_process.rs"
+
+[[test]]
+name = "diff_contract"
+path = "tests/diff_contract.rs"
+
+[[test]]
+name = "cli_diff_process"
+path = "tests/cli_diff_process.rs"

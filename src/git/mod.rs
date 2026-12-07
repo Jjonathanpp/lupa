@@ -1,4 +1,4 @@
-use crate::domain::GitFacts;
+use crate::domain::{CommitInfo, DiffFile, DiffLine, GitFacts, UnifiedDiff};
 use crate::errors::{LupaError, Result};
 use crate::redaction::redact;
 use std::path::{Path, PathBuf};
@@ -167,10 +167,173 @@ impl GitProvider {
                 "ref invalida: formato no permitido".to_string(),
             ));
         }
-        self.run(&["check-ref-format", "--branch", reference])
+        // Acepta HEAD/ramas/SHAs válidos; rechaza lo que no resuelve a commit.
+        // El formato ya fue validado para evitar opciones/inyectables.
+        let target = format!("{reference}^{{commit}}");
+        self.run(&["rev-parse", "--verify", "--quiet", &target])
             .map_err(|_| LupaError::InvalidRepo("ref invalida: git la rechazo".to_string()))?;
         Ok(())
     }
+
+    /// Compara dos refs validadas y lista archivos cambiados (por ruta).
+    pub fn compare_refs(&self, from: &str, to: &str) -> Result<Vec<String>> {
+        self.validate_ref(from)?;
+        self.validate_ref(to)?;
+        let range = format!("{from}..{to}");
+        let out = self.run_bytes(&["diff", "--name-only", &range])?;
+        let text = String::from_utf8(out)?;
+        let mut files = Vec::new();
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            files.push(redact(line));
+        }
+        files.sort();
+        files.dedup();
+        Ok(files)
+    }
+
+    /// Diff unificado estable entre refs validadas, con números de línea.
+    pub fn diff_unified(&self, from: &str, to: &str) -> Result<UnifiedDiff> {
+        self.validate_ref(from)?;
+        self.validate_ref(to)?;
+        let range = format!("{from}..{to}");
+        let out = self.run_bytes(&["diff", "--unified=3", "--no-color", &range])?;
+        let text = String::from_utf8(out)?;
+        parse_unified_diff(&text)
+    }
+
+    /// Lista commits en orden cronológico inverso (más reciente primero).
+    /// Formato fijo con separador de registro para evitar ambigüedad.
+    pub fn list_commits(&self) -> Result<Vec<CommitInfo>> {
+        // %H hash, %h short, %an name, %ae email, %aI iso date, %s subject; %x1e record sep
+        let format = "%H%x1f%h%x1f%an%x1f%ae%x1f%aI%x1f%s%x1e";
+        let arg = format!("--format={format}");
+        let out = self.run_bytes(&["log", "--date=iso-strict", &arg])?;
+        let text = String::from_utf8(out)?;
+        let mut commits = Vec::new();
+        for record in text.split('\x1e') {
+            let record = record.trim_matches(|c| c == '\n' || c == '\r');
+            if record.is_empty() {
+                continue;
+            }
+            let parts: Vec<&str> = record.splitn(6, '\x1f').collect();
+            if parts.len() != 6 {
+                return Err(LupaError::GitFailed(
+                    "formato de commit inesperado".to_string(),
+                ));
+            }
+            commits.push(CommitInfo {
+                hash: parts[0].to_string(),
+                short_hash: parts[1].to_string(),
+                author_name: redact(parts[2]),
+                author_email: redact(parts[3]),
+                date: parts[4].to_string(),
+                subject: redact(parts[5]),
+            });
+        }
+        Ok(commits)
+    }
+}
+
+fn parse_unified_diff(text: &str) -> Result<UnifiedDiff> {
+    let mut files: Vec<DiffFile> = Vec::new();
+    let mut current: Option<DiffFile> = None;
+    let mut old_line: usize = 0;
+    let mut new_line: usize = 0;
+
+    for line in text.lines() {
+        if let Some(path) = line.strip_prefix("+++ b/") {
+            if let Some(file) = current.take() {
+                files.push(file);
+            }
+            current = Some(DiffFile {
+                path: redact(path),
+                lines: Vec::new(),
+            });
+            continue;
+        }
+        if line.starts_with("+++ ")
+            || line.starts_with("--- ")
+            || line.starts_with("diff --git ")
+            || line.starts_with("index ")
+        {
+            continue;
+        }
+        if let Some(h) = line.strip_prefix("@@ ") {
+            // @@ -l,s +l,s @@
+            if let Some((old_s, new_s)) = parse_hunk_header(h) {
+                old_line = old_s;
+                new_line = new_s;
+            }
+            if let Some(file) = current.as_mut() {
+                file.lines.push(DiffLine {
+                    text: redact(line),
+                    old_line: None,
+                    new_line: None,
+                });
+            }
+            continue;
+        }
+        let Some(file) = current.as_mut() else {
+            continue;
+        };
+        if let Some(rest) = line.strip_prefix('+') {
+            file.lines.push(DiffLine {
+                text: format!("+{}", redact(rest)),
+                old_line: None,
+                new_line: Some(new_line),
+            });
+            new_line += 1;
+        } else if let Some(rest) = line.strip_prefix('-') {
+            file.lines.push(DiffLine {
+                text: format!("-{}", redact(rest)),
+                old_line: Some(old_line),
+                new_line: None,
+            });
+            old_line += 1;
+        } else if let Some(rest) = line.strip_prefix(' ') {
+            file.lines.push(DiffLine {
+                text: format!(" {}", redact(rest)),
+                old_line: Some(old_line),
+                new_line: Some(new_line),
+            });
+            old_line += 1;
+            new_line += 1;
+        } else if line == r"\ No newline at end of file" {
+            file.lines.push(DiffLine {
+                text: line.to_string(),
+                old_line: None,
+                new_line: None,
+            });
+        }
+    }
+    if let Some(file) = current.take() {
+        files.push(file);
+    }
+    Ok(UnifiedDiff { files })
+}
+
+fn parse_hunk_header(h: &str) -> Option<(usize, usize)> {
+    // "-1,3 +1,4 @@" or "-1 +1 @@"
+    let mut parts = h.split_whitespace();
+    let old = parts.next()?; // -1,3
+    let new = parts.next()?; // +1,4
+    let old_n = old
+        .trim_start_matches('-')
+        .split(',')
+        .next()?
+        .parse()
+        .ok()?;
+    let new_n = new
+        .trim_start_matches('+')
+        .split(',')
+        .next()?
+        .parse()
+        .ok()?;
+    Some((old_n, new_n))
 }
 
 #[cfg(test)]
