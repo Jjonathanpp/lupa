@@ -70,3 +70,10 @@ sirviendo solo el Radar.
   sin push del hito 2 y sin cierre formal por herramientas NO EJECUTADAS
   (`cargo llvm-cov`, `cargo audit`, `gh` y Ollama real end-to-end). Ver
   `docs/tdd-evidence.md`.
+
+## Nota histórica (2026-12-06)
+
+El cliente Ollama descrito arriba fue reemplazado por FreeLLMAPI en
+`docs/adr/0009-freeellmapi-local.md`. El consentimiento, la redacción, la
+validación estricta y la caché por huella + modelo + prompt se conservan; los
+nombres `llama3.2` y `v1` quedan como registro del estado anterior.

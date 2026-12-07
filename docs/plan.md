@@ -6,7 +6,7 @@ backend-only (ADR 0005).
 ## Principios rectores
 
 - Windows/PowerShell. Proyecto en `C:/Users/jonat/Documents/rust/lupa`, repo demo separado.
-- IA local con Ollama únicamente. Sin APIs de pago ni secretos.
+- IA vía FreeLLMAPI en loopback únicamente (ADR 0009). Sin APIs de pago propias; la clave vive en `LUPA_FREELLMAPI_KEY`. FreeLLMAPI enruta el dossier a proveedores gratuitos de terceros.
 - IA = solo lectura/opinión. No existe adaptador que escriba archivos, haga commit ni push.
 - Radar determinista siempre disponible; IA es un botón explícito.
 - Modo estricto anti-invención: cada afirmación cita un archivo; si no hay evidencia, «no lo sé».
@@ -23,7 +23,7 @@ Dominio: Repo, Commit, Diferencia, Hallazgo, Regla, Evidencia
         |
 Aplicación: radar/, lupa/, shared/
         |
-Adaptadores: git CLI | Ollama | archivos/caché | configuración
+Adaptadores: git CLI | IA (FreeLLMAPI) | archivos/caché | configuración
 ```
 
 ## Componentes clave
@@ -67,7 +67,7 @@ lupa/
     domain/       ids, evidence, facts, radar, git_model, finding, config_model, errors
     ports/        git, facts, ai, store, checks, clock
     application/  radar/*, lupa/*, shared/*
-    infrastructure/ facts/*, git_cli/*, ollama/*, checks/*, storage/*, config/*
+    infrastructure/ facts/*, git_cli/*, llm/*, checks/*, storage/*, config/*
     tui/          app, reducer, effects, events, widgets/*
   tests/
     support/, integration/, tui/
@@ -80,7 +80,7 @@ lupa/
 | Hito | Semanas | Entregable |
 |---|---|---|
 | 1. Radar sin IA | 1-2 | FactExtractor, GitFacts, ficha, fingerprint, cache, pantalla Radar |
-| 2. Explicación IA | 3 | dossier, payload Ollama, StrictValidator, cache de explicación |
+| 2. Explicación IA | 3 | dossier, payload FreeLLMAPI, StrictValidator, cache de explicación |
 | 3. Commits/diffs | 4-5 | list_commits, compare_refs, diff, pantallas Commits/Compare/Diff |
 | 4. Chequeos | 6 | secretos, TODO, grandes, lockfile, cargo test |
 | 5. Review IA | 7-8 | review_diff, findings validados, degradación elegante |

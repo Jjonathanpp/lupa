@@ -8,7 +8,7 @@ use std::path::Path;
 const MAX_DOSSIER_CHARS: usize = 12_000;
 
 /// Superficie de aplicación para pedir una explicación local con transporte
-/// inyectado. Los tests de contrato la usan sin red y sin Ollama.
+/// inyectado. Los tests de contrato la usan sin red ni modelo.
 pub fn run_explain<W: Write, E: Write>(
     repo: &Path,
     data_dir: &Path,
@@ -75,7 +75,9 @@ fn write_explanation_error<E: Write>(stderr: &mut E, error: &ExplanationError) -
     Ok(1)
 }
 
-/// Ruta real: usa el transporte TCP local de Ollama.
+/// Ruta real: exige consentimiento y usa el transporte TCP local de FreeLLMAPI.
+/// La clave se resuelve dentro del transporte, así que un acierto de caché
+/// devuelve el texto sin leer `LUPA_FREELLMAPI_KEY` ni abrir conexión.
 pub fn run_explain_local<W: Write, E: Write>(
     repo: &Path,
     data_dir: &Path,
@@ -87,7 +89,7 @@ pub fn run_explain_local<W: Write, E: Write>(
         repo,
         data_dir,
         approved,
-        &crate::ollama::tcp_transport,
+        &crate::llm::tcp_transport,
         stdout,
         stderr,
     )

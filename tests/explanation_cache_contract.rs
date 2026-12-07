@@ -2,7 +2,7 @@ mod support;
 
 use lupa::explanation::{explain_cached, Consent, ExplanationError, CONSENT_REQUIRED};
 use lupa::explanation_cache::{key, load, save};
-use lupa::ollama::{ENDPOINT, MODEL, PROMPT_VERSION};
+use lupa::llm::{ENDPOINT, MODEL, PROMPT_VERSION};
 use std::cell::Cell;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -16,12 +16,12 @@ fn explanation_cache_key_includes_dossier_model_and_prompt() {
 
     assert_ne!(
         base,
-        key(&fingerprint, dossier, "llama3.1", PROMPT_VERSION),
+        key(&fingerprint, dossier, "otro-modelo", PROMPT_VERSION),
         "otro modelo debe dar otra clave"
     );
     assert_ne!(
         base,
-        key(&fingerprint, dossier, MODEL, "v2"),
+        key(&fingerprint, dossier, MODEL, "v3"),
         "otra versión del prompt debe dar otra clave"
     );
 }
@@ -172,7 +172,7 @@ fn explain_cached_saves_first_response_and_reuses_it() {
         calls.set(calls.get() + 1);
         assert_eq!(endpoint, ENDPOINT);
         assert!(body.contains("RADAR-CANARY"));
-        Ok(r#"{"response":"primera"}"#.to_string())
+        Ok(r#"{"choices":[{"message":{"role":"assistant","content":"primera"}}]}"#.to_string())
     };
 
     let first = explain_cached(

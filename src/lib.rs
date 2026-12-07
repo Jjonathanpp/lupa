@@ -10,7 +10,7 @@ pub mod explanation_cache;
 pub mod facts;
 pub mod fingerprint;
 pub mod git;
-pub mod ollama;
+pub mod llm;
 pub mod panel;
 pub mod radar;
 pub mod redaction;

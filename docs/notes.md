@@ -11,7 +11,7 @@ El detalle ejecutable de la ficha está en `docs/ficha-spec.md`.
 
 - Nombre del proyecto: `lupa`. Dos modos: Radar y Lupa.
 - Primera funcionalidad: Radar determinista. Commits y diffs pasan al hito 3.
-- IA local con Ollama, sin APIs de pago ni secretos. IA solo lee y opina.
+- IA vía FreeLLMAPI en loopback (`127.0.0.1:31415`), sin APIs de pago. La clave vive solo en `LUPA_FREELLMAPI_KEY`; IA solo lee y opina. FreeLLMAPI enruta el dossier a proveedores gratuitos de terceros.
 - Cada afirmación cita un archivo; si no hay evidencia, «no lo sé».
 - Backend puro hasta nueva orden. Panel de terminal por líneas en el hito 1.
 - Git vía CLI, refs validados, sin shell y sin `git2`.

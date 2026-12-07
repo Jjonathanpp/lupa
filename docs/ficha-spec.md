@@ -269,8 +269,11 @@ Diferidas: `ratatui` (hito 3), cliente HTTP (hito 2).
 
 ## 13. Seguridad adicional
 
-- El `endpoint` de Ollama debe ser loopback (`127.0.0.1`, `localhost`, `::1`);
-  si no lo es, error de configuración (código 4). Aplica aunque hoy no se llame al modelo.
+- El `endpoint` debe ser el fijo de FreeLLMAPI (`http://127.0.0.1:31415`);
+  cualquier otro valor es error de configuración (código 4) y se rechaza antes de
+  conectar. Sin `LUPA_FREELLMAPI_KEY`, en un fallo de caché, la explicación falla con un mensaje fijo; un acierto de caché no lee la clave.
+- El dossier sale de la máquina hacia proveedores gratuitos de terceros; la
+  redacción y el consentimiento son obligatorios.
 - Recorrido con profundidad máxima de 2 niveles para el mapa y 40 archivos como tope.
 - `symlink_metadata`: todo symlink que resuelva fuera del repo se descarta.
 - Ninguna ruta del repo se escribe jamás.

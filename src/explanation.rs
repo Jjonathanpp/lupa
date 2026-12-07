@@ -1,5 +1,6 @@
-use crate::ollama::{
-    generate, OllamaError, ENDPOINT, MODEL, PROMPT_VERSION, REMOTE_ENDPOINT_REJECTED,
+use crate::llm::{
+    generate, LlmError, ENDPOINT, MISSING_API_KEY, MODEL, PROMPT_VERSION, REMOTE_ENDPOINT_REJECTED,
+    SERVER_MISSING,
 };
 use sha2::{Digest, Sha256};
 use std::fmt;
@@ -37,6 +38,7 @@ fn hash_dossier(dossier: &str) -> String {
 pub enum ExplanationError {
     ConsentRequired,
     RemoteEndpoint,
+    MissingApiKey,
     ServerMissing,
     CacheUnavailable,
 }
@@ -46,7 +48,8 @@ impl fmt::Display for ExplanationError {
         match self {
             Self::ConsentRequired => formatter.write_str(CONSENT_REQUIRED),
             Self::RemoteEndpoint => formatter.write_str(REMOTE_ENDPOINT_REJECTED),
-            Self::ServerMissing => formatter.write_str(crate::ollama::SERVER_MISSING),
+            Self::MissingApiKey => formatter.write_str(MISSING_API_KEY),
+            Self::ServerMissing => formatter.write_str(SERVER_MISSING),
             Self::CacheUnavailable => formatter.write_str(CACHE_UNAVAILABLE),
         }
     }
@@ -54,10 +57,11 @@ impl fmt::Display for ExplanationError {
 
 impl std::error::Error for ExplanationError {}
 
-fn map_ollama(error: OllamaError) -> ExplanationError {
+fn map_llm(error: LlmError) -> ExplanationError {
     match error {
-        OllamaError::RemoteEndpoint => ExplanationError::RemoteEndpoint,
-        OllamaError::ServerMissing => ExplanationError::ServerMissing,
+        LlmError::RemoteEndpoint => ExplanationError::RemoteEndpoint,
+        LlmError::MissingApiKey => ExplanationError::MissingApiKey,
+        LlmError::ServerMissing => ExplanationError::ServerMissing,
     }
 }
 
@@ -71,7 +75,7 @@ fn ensure_consent(consent: &Option<Consent>, dossier: &str) -> Result<(), Explan
     Ok(())
 }
 
-/// Pide una explicación al endpoint fijo (D-30) con consentimiento (D-32).
+/// Pide una explicación al endpoint fijo con consentimiento (D-32).
 pub fn explain(
     consent: Option<Consent>,
     dossier: &str,
@@ -90,13 +94,16 @@ pub fn explain_at(
     transport: &dyn Fn(&str, &str) -> io::Result<String>,
 ) -> Result<String, ExplanationError> {
     ensure_consent(&consent, dossier)?;
-    generate(endpoint, dossier, transport).map_err(map_ollama)
+    generate(endpoint, dossier, transport).map_err(map_llm)
 }
 
 /// Ruta real: usa TCP local, pero pasa por la misma puerta de consentimiento.
+/// La clave se exige dentro del transporte, después del permiso y antes de abrir
+/// cualquier conexión; sin clave el error fijo es `MissingApiKey`.
 /// No abre ninguna forma pública de enviar el dossier sin permiso.
 pub fn explain_local(consent: Option<Consent>, dossier: &str) -> Result<String, ExplanationError> {
-    explain_at(ENDPOINT, consent, dossier, &crate::ollama::tcp_transport)
+    ensure_consent(&consent, dossier)?;
+    explain_at(ENDPOINT, consent, dossier, &crate::llm::tcp_transport)
 }
 
 /// Explicación con caché local. El permiso se exige antes de abrir la caché;

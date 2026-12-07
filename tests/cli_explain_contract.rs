@@ -1,7 +1,7 @@
 mod support;
 
 use lupa::explain_cli::run_explain;
-use lupa::ollama::ENDPOINT;
+use lupa::llm::ENDPOINT;
 use std::cell::Cell;
 use std::io;
 use support::{commit_all, init_git, snapshot_files, TempRepo};
@@ -62,7 +62,7 @@ fn explain_with_consent_prints_validated_text_and_reuses_cache() {
             body.contains("Cargo.toml"),
             "el dossier debe llevar el manifiesto: {body}"
         );
-        Ok(r#"{"response":"El proyecto es demo [README.md:1]"}"#.to_string())
+        Ok(r#"{"choices":[{"message":{"role":"assistant","content":"El proyecto es demo [README.md:1]"}}]}"#.to_string())
     };
     let before = snapshot_files(&repo.path);
     let mut stdout = Vec::new();
@@ -105,7 +105,7 @@ fn explain_with_consent_prints_validated_text_and_reuses_cache() {
 }
 
 #[test]
-fn explain_without_ollama_prints_fixed_server_error_without_leaking_details() {
+fn explain_without_llm_prints_fixed_server_error_without_leaking_details() {
     let repo = seed_repo();
     let data = TempRepo::new();
     let calls = Cell::new(0);
@@ -129,7 +129,7 @@ fn explain_without_ollama_prints_fixed_server_error_without_leaking_details() {
 
     assert_eq!(code, 1);
     assert_eq!(text(stdout), "");
-    assert_eq!(stderr, "servidor Ollama no disponible\n");
+    assert_eq!(stderr, "servidor de IA local no disponible\n");
     assert!(!stderr.contains("sk-secreto"), "no debe filtrar la causa");
     assert_eq!(calls.get(), 1);
 }

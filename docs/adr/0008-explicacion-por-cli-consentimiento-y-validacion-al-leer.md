@@ -72,3 +72,11 @@ explicación; el panel y la web siguen sin hacerlo.
   la revisión Rust: cita única al final, stopwords, respuesta vacía y error
   de E/S fijo) y `5046ca1`/`9aaa430` (hoja enlazada y escritura atómica).
   Ver `docs/tdd-evidence.md`.
+
+## Nota histórica (2026-12-06)
+
+El cliente Ollama fue reemplazado por FreeLLMAPI en
+`docs/adr/0009-freeellmapi-local.md`. La CLI, el consentimiento con `--yes`, la
+validación estricta al leer y los errores fijos se mantienen; `servidor Ollama
+no disponible` pasa a `servidor de IA local no disponible` y se añade el error
+por falta de `LUPA_FREELLMAPI_KEY`.

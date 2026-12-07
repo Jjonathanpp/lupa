@@ -5,9 +5,18 @@ Este archivo existe para que una futura sesion pueda retomar sin repetir el cont
 ## Que es
 
 Herramienta local en Rust para entender repos desconocidos (Radar) y revisar cambios (Lupa).
-IA local con Ollama, modo estricto con citas, sin frontend, sin auto-fix.
+IA vía FreeLLMAPI en loopback (`127.0.0.1:31415`), modo estricto con citas, sin frontend, sin auto-fix.
 
-## Estado al 2026-11-29
+## Estado al 2026-12-06
+
+- Hito 1 y hito 2 publicados. `HEAD`, `main` y `origin/main` coinciden en `374925e70451474fb5e0ce0cafd2dad69714b83a`.
+- Migración de Ollama a FreeLLMAPI aplicada en el árbol de trabajo, aún sin commit ni push: `src/llm.rs` sustituye a `src/ollama.rs`, `tests/llm_contract.rs` sustituye a `tests/ollama_contract.rs`.
+- `cargo test --all-targets` → exit 0, 182 passed / 0 failed en 26 bloques; `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` → exit 0.
+- Prueba real con FreeLLMAPI abierto: `lupa --repo . --explain --yes` → exit 0 en 11,1 s; respuesta cacheada y reducida a `no lo sé` porque el modelo gratuito no citó.
+- Herramientas pendientes: `cargo llvm-cov`, `cargo audit` y `gh` no instalados. Cobertura, auditoría y PR siguen NO EJECUTADOS.
+- Documentación actualizada a FreeLLMAPI: README, decisiones, config, backlog, evidencia, threat model, ADR 0009 (supera ADR 0002).
+
+## Estado al 2026-11-29 (histórico)
 
 - Repo local `C:/Users/jonat/Documents/rust/lupa` en rama `main`, con `origin = https://github.com/Jjonathanpp/lupa.git`. Historial en `main` con `origin` configurado.
 - `Cargo.toml`, biblioteca `lupa` y `main.rs` con panel por líneas. Radar determinista implementado: dominio, extractores, GitProvider, huella, `build_card`, caché por huella y panel `[1][2][3][q][r]`.
@@ -20,7 +29,7 @@ IA local con Ollama, modo estricto con citas, sin frontend, sin auto-fix.
 
 ## Decisiones fijas
 
-1. Ollama local, sin proveedores remotos.
+1. FreeLLMAPI en loopback (`127.0.0.1:31415`) con modelo `auto`; sin APIs de pago propias. FreeLLMAPI enruta el dossier a proveedores gratuitos de terceros: el contenido seleccionado sale de la máquina.
 2. IA solo lectura/opinion; nunca escribe, commit ni push.
 3. Radar determinista funciona sin IA.
 4. Cada afirmacion de la IA cita un archivo o pasa a «no lo sé».
@@ -30,11 +39,10 @@ IA local con Ollama, modo estricto con citas, sin frontend, sin auto-fix.
 
 ## Proximo paso exacto
 
-El hito 1 está en verde con 64 tests: S-006 (`1f71153`/`76c2f90`), hardening de
-cache (`c6f00cd`/`fd8748b`), regresiones de la re-revision (`0b1bbc9`/`8067e40`),
-propagacion de I/O (`69308d7`/`6c9bb16`) y refactor de identidad (`e8d5baf`).
-La revision final no encontro bloqueantes de codigo; la revision de docs señalo cuatro decisiones futuras escritas como reales y se corrigieron antes de publicar.
-Siguiente: S-007 (dossier compacto con presupuesto y redaccion).
+La migración a FreeLLMAPI está verificada en el árbol de trabajo (`cargo test --all-targets`
+182 passed / 0 failed, fmt y clippy en exit 0). Queda hacer commit con la autoría del
+proyecto y pedir autorización explícita antes de cualquier push. No hacer push sin
+confirmación del usuario.
 
 ## Convenciones
 

@@ -21,4 +21,4 @@ Si Ollama no esta disponible, el Radar determinista sigue funcionando.
 
 ## Estado
 
-Aceptado.
+Superado por `docs/adr/0009-freeellmapi-local.md` (2026-12-06). Se conserva como registro histórico.

@@ -21,7 +21,7 @@ sea una prueba técnica visible en mi CV.
 
 ## Valor diferencial
 
-- IA **local** con Ollama: sin APIs de pago y sin enviar el repo completo.
+- IA vía **FreeLLMAPI** en loopback: sin APIs de pago propias. El servicio corre en esta PC, pero enruta el dossier a proveedores gratuitos de terceros; no se envía el repo completo, solo un dossier redactado y acotado.
 - IA **enjaulada**: solo lee y opina; nunca escribe, hace commit ni push.
 - **Evidencia obligatoria**: cada afirmación cita un archivo; si no hay prueba, dice «no lo sé».
 - **Caché por huella**: segunda visita al mismo repo es instantánea.
