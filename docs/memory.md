@@ -13,7 +13,8 @@ IA vía FreeLLMAPI en loopback (`127.0.0.1:31415`), modo estricto con citas, sin
 - Migración de Ollama a FreeLLMAPI en `e2c4fbf`. Hito 3 en `f9cec51` (`commits`, `compare`, `diff`); hito 4 en `15d1891` (`checks`); hito 5 en `f73255d` (`review_diff`) y su subcomando en `4c219b8`; hito 6 en `1f53478` (`ledger` y `export`). Todo local, sin push.
 - La CLI expone `commits`, `compare`, `diff`, `checks` y `review`; `radar` y `doctor` siguen pendientes y la TUI con ratatui no está implementada.
 - Demo real contra este repo: `lupa commits|compare|diff|checks|review --repo .` → exit 0; sin `--yes`, `review` avisa `IA: revisión IA omitida; solo hallazgos deterministas`.
-- Última verificación con `tests/readme_contract.rs` incluido: `cargo test --all-targets` → 40 bloques ok, 0 failed; `cargo fmt --all --check` y `cargo clippy --all-targets -- -D warnings` → exit 0.
+- Última verificación tras el fix del parser de diff (S-022): `cargo test --all-targets` → 40 bloques ok, 0 failed; `cargo fmt --all --check` y `cargo clippy --all-targets -- -D warnings` → exit 0.
+- S-022 corrige que una línea agregada que empieza con `++`/`+++` se descartara como cabecera; el parser ahora distingue cabeceras por posición y por número de línea. Evidencia en `docs/tdd-evidence.md`.
 - S-019 cierra con `tests/readme_contract.rs` en verde: README con demo de los cinco subcomandos y evidencia de los hitos 3 a 6 en `docs/tdd-evidence.md`.
 - S-020 sigue `Pendiente`: `cargo llvm-cov`, `cargo audit` y `gh` no están instalados. Cobertura, auditoría y PR siguen NO EJECUTADOS; no se declara 80 %.
 
@@ -40,10 +41,10 @@ IA vía FreeLLMAPI en loopback (`127.0.0.1:31415`), modo estricto con citas, sin
 
 ## Proximo paso exacto
 
-Commitear este cierre documental (README, `docs/tdd-evidence.md`, `docs/backlog.md` y este
-archivo) con la evidencia RED/GREEN de S-019 y pedir autorización explícita antes de
-cualquier push. S-020 queda bloqueada por herramientas no instaladas; no declarar
-cobertura ni auditoría. No hacer push sin confirmación del usuario.
+El cierre de S-019 quedó en `f260f87`. El fix del parser de diff (S-022) está en el árbol
+de trabajo con evidencia RED/GREEN y debe commitearse. Después, pedir autorización
+explícita antes de cualquier push. S-020 sigue bloqueada por herramientas no instaladas;
+no declarar cobertura ni auditoría. No hacer push sin confirmación del usuario.
 
 ## Convenciones
 

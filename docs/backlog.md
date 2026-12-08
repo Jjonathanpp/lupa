@@ -62,6 +62,7 @@ Cierre de hoja enlazada: la revisión de seguridad señaló que la hoja de la ca
 | S-013 | Comparar refs y mostrar archivos cambiados | Media | 3 | `compare_refs_rejects_invalid_ref_and_lists_changed_files` | GREEN |
 | S-014 | Ver diff con contexto y salto a archivo:línea | Media | 3 | `diff_view_uses_stable_context_and_line_links` | GREEN |
 | S-015 | Chequeos deterministas sobre el diff | Baja | 4 | `deterministic_checks_flag_secret_todo_large_file_and_missing_lockfile` | GREEN |
+| S-022 | Corregir parseo de diff con contenido que empieza con `+` | Media | 4 | `added_line_starting_with_plus_signs_is_still_checked` | GREEN |
 | S-016 | Review de diff con IA y findings validados | Baja | 5 | `review_diff_validates_findings_and_degrades_without_ai` | GREEN |
 
 ## EPIC-4 — Entrega y memoria

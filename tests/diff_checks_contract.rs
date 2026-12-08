@@ -57,3 +57,28 @@ fn deterministic_checks_flag_secret_todo_large_file_and_missing_lockfile() {
     assert_eq!(secret.path, "src/main.rs");
     assert_eq!(secret.line, Some(2));
 }
+
+#[test]
+fn added_line_starting_with_plus_signs_is_still_checked() {
+    let repo = TempRepo::new();
+    init_git(&repo.path);
+    repo.write("README.md", "base\n");
+    commit_all(&repo.path, "first");
+    support::git(&repo.path, &["branch", "base"]);
+
+    // Una linea agregada cuyo contenido empieza con '+' produce un prefijo
+    // '+++' en el diff. No es una cabecera y no debe descartarse.
+    repo.write("notas.md", "++ TODO uno\n+++ TODO dos\n");
+    commit_all(&repo.path, "second");
+
+    let git = GitProvider::new(&repo.path).unwrap();
+    let diff = git.diff_unified("base", "HEAD").unwrap();
+    let findings = check_diff(&repo.path, &diff).unwrap();
+
+    let todos: Vec<Option<usize>> = findings
+        .iter()
+        .filter(|f| f.kind == CheckKind::Todo)
+        .map(|f| f.line)
+        .collect();
+    assert_eq!(todos, vec![Some(1), Some(2)], "findings: {findings:?}");
+}

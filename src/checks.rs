@@ -36,12 +36,15 @@ pub fn check_diff(repo: &Path, diff: &UnifiedDiff) -> Result<Vec<CheckFinding>> 
         let path = redact(&file.path);
 
         for line in &file.lines {
+            // Solo lineas agregadas: una linea de contexto tiene old_line y
+            // una cabecera no tiene numero. No se usa el prefijo textual para
+            // no confundir contenido que empieza con '+++' con una cabecera.
+            if line.old_line.is_some() {
+                continue;
+            }
             let Some(content) = line.text.strip_prefix('+') else {
                 continue;
             };
-            if line.text.starts_with("+++") {
-                continue;
-            }
             let number = line.new_line;
 
             if redact(content) != content {

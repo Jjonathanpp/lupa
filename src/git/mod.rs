@@ -244,25 +244,35 @@ fn parse_unified_diff(text: &str) -> Result<UnifiedDiff> {
     let mut old_line: usize = 0;
     let mut new_line: usize = 0;
 
+    let mut in_hunk = false;
+
     for line in text.lines() {
-        if let Some(path) = line.strip_prefix("+++ b/") {
+        // Fuera de un hunk solo hay cabeceras. Dentro, una linea agregada
+        // puede empezar con '+' y parecerse a una cabecera: no se descarta.
+        if line.starts_with("diff --git ") {
             if let Some(file) = current.take() {
                 files.push(file);
             }
-            current = Some(DiffFile {
-                path: redact(path),
-                lines: Vec::new(),
-            });
+            in_hunk = false;
             continue;
         }
-        if line.starts_with("+++ ")
-            || line.starts_with("--- ")
-            || line.starts_with("diff --git ")
-            || line.starts_with("index ")
-        {
-            continue;
+        if !in_hunk {
+            if let Some(path) = line.strip_prefix("+++ b/") {
+                if let Some(file) = current.take() {
+                    files.push(file);
+                }
+                current = Some(DiffFile {
+                    path: redact(path),
+                    lines: Vec::new(),
+                });
+                continue;
+            }
+            if line.starts_with("--- ") || is_file_metadata(line) {
+                continue;
+            }
         }
         if let Some(h) = line.strip_prefix("@@ ") {
+            in_hunk = true;
             // @@ -l,s +l,s @@
             if let Some((old_s, new_s)) = parse_hunk_header(h) {
                 old_line = old_s;
@@ -316,6 +326,25 @@ fn parse_unified_diff(text: &str) -> Result<UnifiedDiff> {
     Ok(UnifiedDiff { files })
 }
 
+/// Cabeceras de archivo que no son contenido del diff. Solo se consultan fuera
+/// de un hunk, para no confundir una linea agregada que empiece como cabecera.
+fn is_file_metadata(line: &str) -> bool {
+    const PREFIXES: &[&str] = &[
+        "index ",
+        "new file mode ",
+        "deleted file mode ",
+        "old mode ",
+        "new mode ",
+        "similarity index ",
+        "dissimilarity index ",
+        "rename from ",
+        "rename to ",
+        "copy from ",
+        "copy to ",
+        "Binary files ",
+    ];
+    PREFIXES.iter().any(|prefix| line.starts_with(prefix))
+}
 fn parse_hunk_header(h: &str) -> Option<(usize, usize)> {
     // "-1,3 +1,4 @@" or "-1 +1 @@"
     let mut parts = h.split_whitespace();

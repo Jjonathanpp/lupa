@@ -82,6 +82,7 @@ Los nombres de test por historia están en `docs/backlog.md`.
 | Historia | Test | RED | GREEN | Refactor | Estado |
 |---|---|---|---|---|---|
 | S-015 | `deterministic_checks_flag_secret_todo_large_file_and_missing_lockfile` (`tests/diff_checks_contract.rs`) | `tests/cli_checks_process.rs` falló con `argumento no reconocido: checks`; `tests/diff_checks_contract.rs` falló sin `checks::check_diff`. | `15d1891`: `src/checks.rs` aplica reglas fijas (secreto, TODO/FIXME/HACK/XXX, archivo > 500 KiB, lockfile faltante) sobre el diff crudo y redacta cada mensaje al exponerlo; el subcomando `checks` publica el diff con `UnifiedDiff::render()`. | Se unificó la resolución de rango con `Command::range_label` y `Command::with_range` en `src/web/cli.rs`, reutilizada por compare, diff y checks. `cargo test --all-targets` → 36 bloques ok, 0 failed; fmt y clippy → 0. | GREEN |
+| S-022 | `added_line_starting_with_plus_signs_is_still_checked` (`tests/diff_checks_contract.rs`) | El test falló en RED con `findings: []` y `left: [] / right: [Some(1), Some(2)]`: el parser descartaba líneas agregadas cuyo texto empieza con `+++`. | El fix distingue cabeceras por posición (solo fuera de un hunk) y usa el número de línea del `DiffFile` en vez del prefijo textual; `in_hunk` se reinicia en cada `diff --git`. Las líneas `++ TODO` y `+++ TODO` cuentan como hallazgos en las líneas 1 y 2. | `cargo test --all-targets` → 40 bloques ok, 0 failed; `cargo fmt --all --check` y `cargo clippy --all-targets -- -D warnings` → exit 0. | GREEN |
 
 ## Registro — Hito 5
 
