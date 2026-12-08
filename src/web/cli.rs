@@ -9,6 +9,29 @@ pub enum Command {
     Commits,
     Compare { from: String, to: String },
     Diff { from: String, to: String },
+    Checks { from: String, to: String },
+}
+
+impl Command {
+    /// Nombre del subcomando que necesita un rango de refs, si aplica.
+    fn range_label(&self) -> Option<&'static str> {
+        match self {
+            Command::Commits => None,
+            Command::Compare { .. } => Some("compare"),
+            Command::Diff { .. } => Some("diff"),
+            Command::Checks { .. } => Some("checks"),
+        }
+    }
+
+    /// Reconstruye el subcomando con el rango ya resuelto.
+    fn with_range(self, from: String, to: String) -> Self {
+        match self {
+            Command::Compare { .. } => Command::Compare { from, to },
+            Command::Diff { .. } => Command::Diff { from, to },
+            Command::Checks { .. } => Command::Checks { from, to },
+            Command::Commits => Command::Commits,
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -62,6 +85,13 @@ where
             }
             "diff" => {
                 command = Some(Command::Diff {
+                    from: String::new(),
+                    to: String::new(),
+                });
+                args.next();
+            }
+            "checks" => {
+                command = Some(Command::Checks {
                     from: String::new(),
                     to: String::new(),
                 });
@@ -130,32 +160,17 @@ where
             "--yes requiere --explain".to_string(),
         ));
     }
-    match &command {
-        Some(Command::Compare { .. }) => {
-            let from = compare_from.ok_or_else(|| {
-                LupaError::InvalidConfig("--from es obligatorio para compare".to_string())
-            })?;
-            let to = compare_to.ok_or_else(|| {
-                LupaError::InvalidConfig("--to es obligatorio para compare".to_string())
-            })?;
-            command = Some(Command::Compare { from, to });
-        }
-        Some(Command::Diff { .. }) => {
-            let from = compare_from.ok_or_else(|| {
-                LupaError::InvalidConfig("--from es obligatorio para diff".to_string())
-            })?;
-            let to = compare_to.ok_or_else(|| {
-                LupaError::InvalidConfig("--to es obligatorio para diff".to_string())
-            })?;
-            command = Some(Command::Diff { from, to });
-        }
-        _ => {
-            if compare_from.is_some() || compare_to.is_some() {
-                return Err(LupaError::InvalidConfig(
-                    "--from/--to requieren compare".to_string(),
-                ));
-            }
-        }
+    if let Some(label) = command.as_ref().and_then(Command::range_label) {
+        let from = compare_from.ok_or_else(|| {
+            LupaError::InvalidConfig(format!("--from es obligatorio para {label}"))
+        })?;
+        let to = compare_to
+            .ok_or_else(|| LupaError::InvalidConfig(format!("--to es obligatorio para {label}")))?;
+        command = command.take().map(|item| item.with_range(from, to));
+    } else if compare_from.is_some() || compare_to.is_some() {
+        return Err(LupaError::InvalidConfig(
+            "--from/--to requieren compare, diff o checks".to_string(),
+        ));
     }
 
     if command.is_some() && (serve || explain || yes || data_dir.is_some()) {

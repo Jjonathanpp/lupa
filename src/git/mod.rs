@@ -270,7 +270,7 @@ fn parse_unified_diff(text: &str) -> Result<UnifiedDiff> {
             }
             if let Some(file) = current.as_mut() {
                 file.lines.push(DiffLine {
-                    text: redact(line),
+                    text: line.to_string(),
                     old_line: None,
                     new_line: None,
                 });
@@ -282,21 +282,21 @@ fn parse_unified_diff(text: &str) -> Result<UnifiedDiff> {
         };
         if let Some(rest) = line.strip_prefix('+') {
             file.lines.push(DiffLine {
-                text: format!("+{}", redact(rest)),
+                text: format!("+{rest}"),
                 old_line: None,
                 new_line: Some(new_line),
             });
             new_line += 1;
         } else if let Some(rest) = line.strip_prefix('-') {
             file.lines.push(DiffLine {
-                text: format!("-{}", redact(rest)),
+                text: format!("-{rest}"),
                 old_line: Some(old_line),
                 new_line: None,
             });
             old_line += 1;
         } else if let Some(rest) = line.strip_prefix(' ') {
             file.lines.push(DiffLine {
-                text: format!(" {}", redact(rest)),
+                text: format!(" {rest}"),
                 old_line: Some(old_line),
                 new_line: Some(new_line),
             });

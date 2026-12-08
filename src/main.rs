@@ -1,3 +1,4 @@
+use lupa::checks;
 use lupa::errors::LupaError;
 use lupa::explain_cli::run_explain_local;
 use lupa::explanation::CONSENT_REQUIRED;
@@ -107,6 +108,36 @@ fn run_compare(repo: PathBuf, from: &str, to: &str) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn run_checks(repo: PathBuf, from: &str, to: &str) -> ExitCode {
+    let git = match GitProvider::new(&repo) {
+        Ok(git) => git,
+        Err(error) => return fail(&error),
+    };
+    let diff = match git.diff_unified(from, to) {
+        Ok(diff) => diff,
+        Err(error) => return fail(&error),
+    };
+    let findings = match checks::check_diff(&repo, &diff) {
+        Ok(findings) => findings,
+        Err(error) => return fail(&error),
+    };
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    if findings.is_empty() {
+        if writeln!(out, "sin hallazgos deterministas").is_err() {
+            return ExitCode::from(1);
+        }
+        return ExitCode::SUCCESS;
+    }
+    for finding in findings {
+        let line = finding.line.map(|n| n.to_string()).unwrap_or_default();
+        if writeln!(out, "{}\t{}\t{}", finding.message, finding.path, line).is_err() {
+            return ExitCode::from(1);
+        }
+    }
+    ExitCode::SUCCESS
+}
+
 fn run_diff(repo: PathBuf, from: &str, to: &str) -> ExitCode {
     let git = match GitProvider::new(&repo) {
         Ok(git) => git,
@@ -133,6 +164,7 @@ fn main() -> ExitCode {
         Some(Command::Commits) => return run_commits(args.repo),
         Some(Command::Compare { from, to }) => return run_compare(args.repo, &from, &to),
         Some(Command::Diff { from, to }) => return run_diff(args.repo, &from, &to),
+        Some(Command::Checks { from, to }) => return run_checks(args.repo, &from, &to),
         None => {}
     }
     if args.explain {

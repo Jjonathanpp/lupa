@@ -1,5 +1,6 @@
 pub mod cache;
 pub mod cache_guard;
+pub mod checks;
 pub mod domain;
 pub mod dossier;
 pub mod errors;
