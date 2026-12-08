@@ -7,14 +7,15 @@ Este archivo existe para que una futura sesion pueda retomar sin repetir el cont
 Herramienta local en Rust para entender repos desconocidos (Radar) y revisar cambios (Lupa).
 IA vía FreeLLMAPI en loopback (`127.0.0.1:31415`), modo estricto con citas, sin frontend, sin auto-fix.
 
-## Estado al 2026-12-06
+## Estado al 2026-12-08
 
-- Hito 1 y hito 2 publicados. `HEAD`, `main` y `origin/main` coinciden en `374925e70451474fb5e0ce0cafd2dad69714b83a`.
-- Migración de Ollama a FreeLLMAPI aplicada en el árbol de trabajo, aún sin commit ni push: `src/llm.rs` sustituye a `src/ollama.rs`, `tests/llm_contract.rs` sustituye a `tests/ollama_contract.rs`.
-- `cargo test --all-targets` → exit 0, 182 passed / 0 failed en 26 bloques; `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` → exit 0.
-- Prueba real con FreeLLMAPI abierto: `lupa --repo . --explain --yes` → exit 0 en 11,1 s; respuesta cacheada y reducida a `no lo sé` porque el modelo gratuito no citó.
-- Herramientas pendientes: `cargo llvm-cov`, `cargo audit` y `gh` no instalados. Cobertura, auditoría y PR siguen NO EJECUTADOS.
-- Documentación actualizada a FreeLLMAPI: README, decisiones, config, backlog, evidencia, threat model, ADR 0009 (supera ADR 0002).
+- Hitos 1 y 2 publicados en `374925e70451474fb5e0ce0cafd2dad69714b83a`; `origin/main` sigue en ese commit.
+- Migración de Ollama a FreeLLMAPI en `e2c4fbf`. Hito 3 en `f9cec51` (`commits`, `compare`, `diff`); hito 4 en `15d1891` (`checks`); hito 5 en `f73255d` (`review_diff`) y su subcomando en `4c219b8`; hito 6 en `1f53478` (`ledger` y `export`). Todo local, sin push.
+- La CLI expone `commits`, `compare`, `diff`, `checks` y `review`; `radar` y `doctor` siguen pendientes y la TUI con ratatui no está implementada.
+- Demo real contra este repo: `lupa commits|compare|diff|checks|review --repo .` → exit 0; sin `--yes`, `review` avisa `IA: revisión IA omitida; solo hallazgos deterministas`.
+- Última verificación con `tests/readme_contract.rs` incluido: `cargo test --all-targets` → 40 bloques ok, 0 failed; `cargo fmt --all --check` y `cargo clippy --all-targets -- -D warnings` → exit 0.
+- S-019 cierra con `tests/readme_contract.rs` en verde: README con demo de los cinco subcomandos y evidencia de los hitos 3 a 6 en `docs/tdd-evidence.md`.
+- S-020 sigue `Pendiente`: `cargo llvm-cov`, `cargo audit` y `gh` no están instalados. Cobertura, auditoría y PR siguen NO EJECUTADOS; no se declara 80 %.
 
 ## Estado al 2026-11-29 (histórico)
 
@@ -39,10 +40,10 @@ IA vía FreeLLMAPI en loopback (`127.0.0.1:31415`), modo estricto con citas, sin
 
 ## Proximo paso exacto
 
-La migración a FreeLLMAPI está verificada en el árbol de trabajo (`cargo test --all-targets`
-182 passed / 0 failed, fmt y clippy en exit 0). Queda hacer commit con la autoría del
-proyecto y pedir autorización explícita antes de cualquier push. No hacer push sin
-confirmación del usuario.
+Commitear este cierre documental (README, `docs/tdd-evidence.md`, `docs/backlog.md` y este
+archivo) con la evidencia RED/GREEN de S-019 y pedir autorización explícita antes de
+cualquier push. S-020 queda bloqueada por herramientas no instaladas; no declarar
+cobertura ni auditoría. No hacer push sin confirmación del usuario.
 
 ## Convenciones
 

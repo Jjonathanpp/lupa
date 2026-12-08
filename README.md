@@ -9,7 +9,7 @@ Copiloto local de revisión de código, construido en Rust, pensado para uso dia
 
 ## Estado actual
 
-Código Rust y repo Git locales creados el 2026-11-29. La librería del Radar determinista del hito 1 construye una ficha con evidencia, la redacta, la guarda en caché por huella y valida repo, git y huella antes de reutilizarla; los tests de integración cubren ese flujo. El ejecutable `lupa` acepta `--repo`, abre un panel por líneas con el menú [1][2][3][q][r], puede servir la ficha en el navegador local con `--serve` y puede pedir la explicación local con `--explain --yes` (ver la sección del hito 2); [1][2][3] solo avisan de su hito. El despacho de subcomandos (`radar`, `commits`, `diff`, `review`, `doctor`) sigue sin implementarse en `src/main.rs`; queda para hitos posteriores. La TUI con ratatui no está implementada.
+Código Rust y repo Git locales creados el 2026-11-29. La librería del Radar determinista del hito 1 construye una ficha con evidencia, la redacta, la guarda en caché por huella y valida repo, git y huella antes de reutilizarla; los tests de integración cubren ese flujo. El ejecutable `lupa` acepta `--repo`, abre un panel por líneas con el menú [1][2][3][q][r], puede servir la ficha en el navegador local con `--serve` y puede pedir la explicación local con `--explain --yes` (ver la sección del hito 2); [1][2][3] solo avisan de su hito. La CLI ya expone los subcomandos `commits`, `compare`, `diff`, `checks` y `review` (ver la sección Demo); `radar` y `doctor` siguen pendientes y la TUI con ratatui no está implementada.
 El blueprint técnico fue generado por el agente `planner` de ECC y está volcado en `docs/plan.md`.
 
 Verificación registrada del hito 1: `cargo test --all-targets` → exit 0, 26 passed, 0 failed; `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` → exit 0. Esa verificación del hito 1 no cubre el cableado final del hito 2; la verificación final del hito 2 se registra en la sección siguiente. Prueba manual real con `--port 0`: primer GET 200 con Radar y cita, `CACHE1_MISS=True`, `CACHE2_HIT=True` y `FINGERPRINT_CHANGED=True` al cambiar el repo; Host inválido 403 sin Radar y Host válido 200; cabeceras `nosniff`, `DENY` y CSP fija; el proceso se detuvo. El binario git se resuelve a ruta absoluta, todo texto publicable se redacta, las citas y rutas inválidas se descartan y la ficha cacheada solo se reutiliza si coinciden repo, git, contenido y redacción; un symlink o junction en `cache`, `cache/radar` o `cache/radar/latest` se rechaza con `caché no disponible` y nunca se escribe fuera de `<data_dir>`; las hojas se escriben con `write_atomic`, que reemplaza el enlace en vez de seguirlo. Los errores de lectura se propagan en vez de producir fichas parciales. La cobertura numérica no está medida porque `cargo llvm-cov` no está instalado. `cargo audit` tampoco está instalado: auditoría NO EJECUTADA. `gh` no está instalado: sin PR. El cierre de S-021 tuvo 17 commits de código, de `a5d3baa` a `1bf1ae8`, y el commit documental final `a1df0b7` se publicó en `origin/main`; en ese momento `HEAD`, `main` y el remoto coincidían en `a1df0b7a9735290bcdf463cb313bf847eb55339a`.
@@ -45,6 +45,27 @@ Límites reales:
 - Privacidad: FreeLLMAPI corre en `127.0.0.1`, pero enruta el dossier a proveedores gratuitos de terceros. El dossier ya va redactado y limitado a 12.000 caracteres, y el consentimiento sigue siendo obligatorio; aun así, el contenido seleccionado del repo sale de esta máquina. FreeLLMAPI solo funciona con la app abierta en esta PC, la latencia y disponibilidad de los modelos gratis varían y el cupo es compartido con OpenCode.
 - Verificación de la migración a FreeLLMAPI: `cargo test --all-targets` → exit 0, 182 passed / 0 failed en 26 bloques; `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` → exit 0. Se ejecutó con `CARGO_TARGET_DIR` alterno porque otro proceso mantenía bloqueado `target\debug\lupa.exe`. Prueba real con la app FreeLLMAPI abierta: `lupa --repo . --explain --yes` → exit 0 en 11,1 s, respuesta cacheada y `strict::validate_text` la redujo a `no lo sé` porque el modelo gratuito no citó.
 - NO EJECUTADOS: cobertura numérica (`cargo llvm-cov` no instalado), `cargo audit` (no instalado) y PR (`gh` no instalado). La prueba real con FreeLLMAPI sí se ejecutó; la antigua prueba con `ollama` nunca se hizo porque no estaba instalado. La verificación final en `443da6a` sí se ejecutó: `cargo test --all-targets` → exit 0, 145 passed / 0 failed en 22 bloques; `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings` y `git diff --check` → exit 0, solo avisos LF→CRLF. El escaneo de secretos solo encontró `sk-live-SECRETVALUE`, una cadena sintética en `src/redaction.rs`. Las revisiones finales de `ce79efc` ya están hechas: Rust con ADVERTENCIA, sin CRITICAL/HIGH, con los 2 HIGH previos cerrados; seguridad con riesgo BAJO, sin hallazgos abiertos ni regresiones de consentimiento, envío tras fallo de caché, filtrado de errores ni llamadas remotas nuevas. Queda la ventana TOCTOU local como deuda aceptada: se validan rutas, no handles.
+
+## Demo
+
+Con el binario compilado, desde cualquier repo Git:
+
+```powershell
+lupa commits --repo C:/ruta/al/repo
+lupa compare --repo C:/ruta/al/repo --from base --to HEAD
+lupa diff --repo C:/ruta/al/repo --from base --to HEAD
+lupa checks --repo C:/ruta/al/repo --from base --to HEAD
+lupa review --repo C:/ruta/al/repo --from base --to HEAD
+lupa review --repo C:/ruta/al/repo --from base --to HEAD --yes
+```
+
+- `commits` lista `hash corto + asunto` en orden.
+- `compare` lista los archivos cambiados entre dos refs validadas con `git rev-parse`.
+- `diff` publica el diff unificado ya redactado; el texto crudo solo se usa para analizar.
+- `checks` aplica reglas fijas (secreto, TODO/FIXME, archivo grande, lockfile faltante).
+- `review` imprime los hallazgos deterministas. Sin `--yes` no abre la red y avisa que la revisión IA fue omitida; con `--yes` envía el dossier redactado al modelo local y valida cada cita. Si el modelo no responde, el comando sigue con exit 0 y avisa que la IA no está disponible.
+
+La evidencia RED/GREEN de cada historia, con los comandos exactos y los commits, está publicada en [docs/tdd-evidence.md](docs/tdd-evidence.md).
 
 ## Mapa de notas
 
