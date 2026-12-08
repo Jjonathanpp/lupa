@@ -10,6 +10,7 @@ pub enum Command {
     Compare { from: String, to: String },
     Diff { from: String, to: String },
     Checks { from: String, to: String },
+    Review { from: String, to: String },
 }
 
 impl Command {
@@ -20,6 +21,7 @@ impl Command {
             Command::Compare { .. } => Some("compare"),
             Command::Diff { .. } => Some("diff"),
             Command::Checks { .. } => Some("checks"),
+            Command::Review { .. } => Some("review"),
         }
     }
 
@@ -29,6 +31,7 @@ impl Command {
             Command::Compare { .. } => Command::Compare { from, to },
             Command::Diff { .. } => Command::Diff { from, to },
             Command::Checks { .. } => Command::Checks { from, to },
+            Command::Review { .. } => Command::Review { from, to },
             Command::Commits => Command::Commits,
         }
     }
@@ -97,6 +100,13 @@ where
                 });
                 args.next();
             }
+            "review" => {
+                command = Some(Command::Review {
+                    from: String::new(),
+                    to: String::new(),
+                });
+                args.next();
+            }
             _ => {}
         }
     }
@@ -155,7 +165,10 @@ where
         }
     }
 
-    if yes && !explain {
+    // `review --yes` es consentimiento explícito para enviar el dossier;
+    // en el resto de comandos `--yes` sigue atado a `--explain`.
+    let review = matches!(command, Some(Command::Review { .. }));
+    if yes && !explain && !review {
         return Err(LupaError::InvalidConfig(
             "--yes requiere --explain".to_string(),
         ));
@@ -169,11 +182,12 @@ where
         command = command.take().map(|item| item.with_range(from, to));
     } else if compare_from.is_some() || compare_to.is_some() {
         return Err(LupaError::InvalidConfig(
-            "--from/--to requieren compare, diff o checks".to_string(),
+            "--from/--to requieren compare, diff, checks o review".to_string(),
         ));
     }
 
-    if command.is_some() && (serve || explain || yes || data_dir.is_some()) {
+    let review = matches!(command, Some(Command::Review { .. }));
+    if command.is_some() && (serve || data_dir.is_some() || ((explain || yes) && !review)) {
         return Err(LupaError::InvalidConfig(
             "subcomando no acepta esas banderas".to_string(),
         ));
@@ -240,6 +254,34 @@ mod tests {
     fn invalid_arg() -> std::ffi::OsString {
         use std::os::unix::ffi::OsStringExt;
         std::ffi::OsString::from_vec(vec![0xff])
+    }
+
+    #[test]
+    fn parse_args_from_accepts_review_with_yes_as_consent() {
+        let args = super::parse_args_from([
+            "review", "--repo", "demo", "--from", "base", "--to", "HEAD", "--yes",
+        ])
+        .expect("parsear review");
+
+        assert_eq!(
+            args.command,
+            Some(super::Command::Review {
+                from: "base".to_string(),
+                to: "HEAD".to_string(),
+            })
+        );
+        assert!(args.yes);
+        assert!(!args.explain);
+    }
+
+    #[test]
+    fn review_without_range_requires_from() {
+        let error = super::parse_args_from(["review", "--repo", "demo"]).unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "configuración inválida: --from es obligatorio para review"
+        );
     }
 
     #[test]

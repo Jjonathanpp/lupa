@@ -1,9 +1,13 @@
 use lupa::checks;
 use lupa::errors::LupaError;
 use lupa::explain_cli::run_explain_local;
-use lupa::explanation::CONSENT_REQUIRED;
+use lupa::explanation::{Consent, CONSENT_REQUIRED};
 use lupa::git::GitProvider;
+use lupa::llm;
 use lupa::panel::{apply_key, render_startup_panel};
+use lupa::review::{
+    build_dossier, review_diff, AiReview, AI_SKIPPED, AI_UNAVAILABLE, MAX_DOSSIER_CHARS,
+};
 use lupa::web::cli::{parse_args, Command};
 use lupa::web::config::{platform_data_dir, resolve_data_dir, WebConfig};
 use lupa::web::server::serve;
@@ -138,6 +142,45 @@ fn run_checks(repo: PathBuf, from: &str, to: &str) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Review combinado: los hallazgos deterministas siempre salen; la IA solo
+/// cuando se pidio consentimiento mediante '--yes'. Sin modelo no falla: avisa.
+fn run_review(repo: PathBuf, from: &str, to: &str, consent_requested: bool) -> ExitCode {
+    let git = match GitProvider::new(&repo) {
+        Ok(git) => git,
+        Err(error) => return fail(&error),
+    };
+    let diff = match git.diff_unified(from, to) {
+        Ok(diff) => diff,
+        Err(error) => return fail(&error),
+    };
+    let dossier = build_dossier(&diff, MAX_DOSSIER_CHARS);
+    let consent = consent_requested.then(|| Consent::for_dossier(&dossier));
+    let review = match review_diff(&repo, &diff, &dossier, consent, &llm::tcp_transport) {
+        Ok(review) => review,
+        Err(error) => return fail(&error),
+    };
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    for finding in &review.findings {
+        let line = finding.line.map(|n| n.to_string()).unwrap_or_default();
+        if writeln!(out, "{}\t{}\t{}", finding.message, finding.path, line).is_err() {
+            return ExitCode::from(1);
+        }
+    }
+    if review.findings.is_empty() && writeln!(out, "sin hallazgos deterministas").is_err() {
+        return ExitCode::from(1);
+    }
+    let text = match &review.ai {
+        AiReview::Validated(text) => text.as_str(),
+        AiReview::Unavailable => AI_UNAVAILABLE,
+        AiReview::Skipped => AI_SKIPPED,
+    };
+    if writeln!(out, "IA: {text}").is_err() {
+        return ExitCode::from(1);
+    }
+    ExitCode::SUCCESS
+}
+
 fn run_diff(repo: PathBuf, from: &str, to: &str) -> ExitCode {
     let git = match GitProvider::new(&repo) {
         Ok(git) => git,
@@ -165,6 +208,7 @@ fn main() -> ExitCode {
         Some(Command::Compare { from, to }) => return run_compare(args.repo, &from, &to),
         Some(Command::Diff { from, to }) => return run_diff(args.repo, &from, &to),
         Some(Command::Checks { from, to }) => return run_checks(args.repo, &from, &to),
+        Some(Command::Review { from, to }) => return run_review(args.repo, &from, &to, args.yes),
         None => {}
     }
     if args.explain {

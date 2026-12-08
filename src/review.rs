@@ -11,6 +11,8 @@ use std::path::Path;
 pub const AI_UNAVAILABLE: &str = "revisión IA no disponible; solo hallazgos deterministas";
 /// Mensaje fijo cuando no hubo consentimiento: no se envio nada al modelo.
 pub const AI_SKIPPED: &str = "revisión IA omitida; solo hallazgos deterministas";
+/// Mismo tope que el dossier del hito 2 (S-007).
+pub const MAX_DOSSIER_CHARS: usize = 12_000;
 
 /// Resultado de la parte con IA. La ausencia de modelo no es un error: el
 /// review determinista ya tiene valor por si solo.
