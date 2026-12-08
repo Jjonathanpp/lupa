@@ -9,8 +9,8 @@ IA vía FreeLLMAPI en loopback (`127.0.0.1:31415`), modo estricto con citas, sin
 
 ## Estado al 2026-12-08
 
-- Hitos 1 y 2 publicados en `374925e70451474fb5e0ce0cafd2dad69714b83a`; `origin/main` sigue en ese commit.
-- Migración de Ollama a FreeLLMAPI en `e2c4fbf`. Hito 3 en `f9cec51` (`commits`, `compare`, `diff`); hito 4 en `15d1891` (`checks`); hito 5 en `f73255d` (`review_diff`) y su subcomando en `4c219b8`; hito 6 en `1f53478` (`ledger` y `export`). Todo local, sin push.
+- Hitos 1 a 6 publicados en `origin/main`; el último commit de código es `d35022c`.
+- Migración de Ollama a FreeLLMAPI en `e2c4fbf`. Hito 3 en `f9cec51` (`commits`, `compare`, `diff`); hito 4 en `15d1891` (`checks`); hito 5 en `f73255d` (`review_diff`) y su subcomando en `4c219b8`; hito 6 en `1f53478` (`ledger` y `export`). Todo publicado.
 - La CLI expone `commits`, `compare`, `diff`, `checks` y `review`; `radar` y `doctor` siguen pendientes y la TUI con ratatui no está implementada.
 - Demo real contra este repo: `lupa commits|compare|diff|checks|review --repo .` → exit 0; sin `--yes`, `review` avisa `IA: revisión IA omitida; solo hallazgos deterministas`.
 - Última verificación tras el fix del parser de diff (S-022): `cargo test --all-targets` → 40 bloques ok, 0 failed; `cargo fmt --all --check` y `cargo clippy --all-targets -- -D warnings` → exit 0.
