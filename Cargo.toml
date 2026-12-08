@@ -93,3 +93,7 @@ path = "tests/diff_checks_contract.rs"
 [[test]]
 name = "cli_checks_process"
 path = "tests/cli_checks_process.rs"
+
+[[test]]
+name = "review_contract"
+path = "tests/review_contract.rs"
