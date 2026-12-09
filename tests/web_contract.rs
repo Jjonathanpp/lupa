@@ -6,10 +6,11 @@ use lupa::web::{
     escape_html, fixed_error_body, parse_request, render_card, resolve_data_dir, status_for,
     RequestError,
 };
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, Read, Write};
 use std::net::{Shutdown, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use support::{commit_all, env_lock, init_git, set_env, snapshot_files, EnvGuard, TempRepo};
 
@@ -107,15 +108,52 @@ fn start_server(repo: &Path, data_dir: &Path) -> RunningServer {
         .spawn()
         .unwrap();
     let stdout = child.stdout.take().unwrap();
-    let mut reader = BufReader::new(stdout);
-    let mut line = String::new();
-    reader.read_line(&mut line).unwrap();
-    assert!(line.starts_with("listening on 127.0.0.1:"), "{line}");
-    let port: u16 = line
+
+    // Read stdout in a background thread using a channel to avoid blocking
+    // the main thread. This prevents the test from hanging since the child
+    // server process keeps running after startup.
+    let (tx, rx) = mpsc::channel();
+
+    std::thread::spawn(move || {
+        let mut reader = std::io::BufReader::new(stdout);
+        let mut all_output = String::new();
+        let mut found_listening = false;
+
+        // Read line by line, looking for the "listening on" signal
+        loop {
+            let mut line = String::new();
+            match reader.read_line(&mut line) {
+                Ok(0) => break, // EOF (child process ended)
+                Ok(_) => {
+                    all_output.push_str(&line);
+                    // Check if this is the server ready line
+                    if !found_listening && line.starts_with("listening on 127.0.0.1:") {
+                        let _ = tx.send(line.trim().to_string());
+                        found_listening = true;
+                        // Continue reading to drain the pipe buffer and prevent
+                        // the child from blocking on full writes
+                    }
+                }
+                Err(_) => break, // Read error
+            }
+        }
+    });
+
+    // Wait for the server ready signal from the background thread
+    let listening_line = rx.recv().unwrap_or_default();
+
+    // Parse the port from the "listening on 127.0.0.1:{port}" line
+    let port: u16 = listening_line
         .trim_start_matches("listening on 127.0.0.1:")
         .trim()
         .parse()
-        .unwrap();
+        .unwrap_or_else(|_| panic!("Server failed to start. Full output:\n{}", listening_line));
+
+    // Continue reading remaining stdout in the background to prevent
+    // pipe buffer full issues; the remaining output is captured but not
+    // used for the port detection
+    let _ = rx.try_recv();
+
     RunningServer { child, port }
 }
 
