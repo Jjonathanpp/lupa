@@ -4,7 +4,7 @@ use lupa::explain_cli::run_explain_local;
 use lupa::explanation::{Consent, CONSENT_REQUIRED};
 use lupa::git::GitProvider;
 use lupa::llm;
-use lupa::panel::{apply_key, render_startup_panel};
+use lupa::panel::{run_panel, PanelActions};
 use lupa::review::{
     build_dossier, review_diff, AiReview, AI_SKIPPED, AI_UNAVAILABLE, MAX_DOSSIER_CHARS,
 };
@@ -12,7 +12,7 @@ use lupa::web::cli::{parse_args, Command};
 use lupa::web::config::{platform_data_dir, resolve_data_dir, WebConfig};
 use lupa::web::server::serve;
 use std::env;
-use std::io::{self, BufRead, Write};
+use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -218,32 +218,67 @@ fn main() -> ExitCode {
         return run_web(args.repo, args.port, args.data_dir);
     }
 
-    let repo = args.repo.to_string_lossy().into_owned();
+    let label = args.repo.to_string_lossy().into_owned();
+    let actions = RealPanelActions {
+        repo: args.repo,
+        data_dir: args.data_dir,
+    };
     let stdout = io::stdout();
     let mut out = stdout.lock();
-
-    if write!(out, "{}", render_startup_panel(&repo)).is_err() {
-        return ExitCode::from(1);
-    }
-    let _ = out.flush();
-
     let stdin = io::stdin();
-    for line in stdin.lock().lines() {
-        let Ok(line) = line else {
-            return ExitCode::from(1);
+    match run_panel(&label, stdin.lock(), &mut out, &actions) {
+        Ok(code) => ExitCode::from(code as u8),
+        Err(_) => ExitCode::from(1),
+    }
+}
+
+/// Acciones reales del panel: git local y FreeLLMAPI. Los errores se
+/// muestran en el panel y se vuelve al menú en vez de cerrar el programa.
+struct RealPanelActions {
+    repo: PathBuf,
+    data_dir: Option<PathBuf>,
+}
+
+impl PanelActions for RealPanelActions {
+    fn explain(&self, out: &mut dyn Write) -> io::Result<()> {
+        let env_dir = env::var_os("LUPA_DATA_DIR").map(PathBuf::from);
+        let Some(data_dir) = self.data_dir.clone().or(env_dir).or(platform_data_dir()) else {
+            return writeln!(out, "configuración inválida: sin directorio de datos");
         };
-        let Some(key) = line.chars().next() else {
-            continue;
-        };
-        let result = match apply_key(key, &repo, &mut out) {
-            Ok(result) => result,
-            Err(_) => return ExitCode::from(1),
-        };
-        let _ = out.flush();
-        if let Some(code) = result.exit_code {
-            return ExitCode::from(code as u8);
+        writeln!(
+            out,
+            "Consultando FreeLLMAPI (puede tardar hasta 2 minutos)..."
+        )?;
+        out.flush()?;
+        let mut err = Vec::new();
+        run_explain_local(&self.repo, &data_dir, true, &mut &mut *out, &mut err)?;
+        out.write_all(&err)
+    }
+
+    fn commits(&self, out: &mut dyn Write) -> io::Result<()> {
+        match GitProvider::new(&self.repo).and_then(|git| git.list_commits()) {
+            Ok(commits) => {
+                for commit in commits {
+                    writeln!(out, "{} {}", commit.short_hash, commit.subject)?;
+                }
+                Ok(())
+            }
+            Err(error) => writeln!(out, "{error}"),
         }
     }
 
-    ExitCode::SUCCESS
+    fn compare(&self, from: &str, to: &str, out: &mut dyn Write) -> io::Result<()> {
+        match GitProvider::new(&self.repo).and_then(|git| git.compare_refs(from, to)) {
+            Ok(files) if files.is_empty() => {
+                writeln!(out, "sin archivos cambiados entre {from} y {to}")
+            }
+            Ok(files) => {
+                for file in files {
+                    writeln!(out, "{file}")?;
+                }
+                Ok(())
+            }
+            Err(error) => writeln!(out, "{error}"),
+        }
+    }
 }

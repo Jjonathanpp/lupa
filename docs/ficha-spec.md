@@ -203,13 +203,14 @@ RADAR — <repo>
 [1] Explicar con IA   [2] Ver commits   [3] Comparar ramas   [q] Salir   [r] Redibujar
 ```
 
-Comportamiento de las opciones mientras sus historias no están implementadas:
+Comportamiento de las opciones (S-023, conectado tras los hitos 2 y 3):
 
-- `[1]` → escribe: «Explicación con IA: disponible en el hito 2».
-- `[2]` → escribe: «Lista de commits: disponible en el hito 3».
-- `[3]` → escribe: «Comparación de ramas: disponible en el hito 3».
-- `[q]` sale con código 0. `[r]` vuelve a dibujar la ficha.
-- Ninguna opción lanza IA ni modifica el repo analizado.
+- `apply_key` es pura: traduce `[1]`, `[2]` y `[3]` a `MenuAction` y nunca lanza IA ni toca el repo. `run_panel` ejecuta la acción con un `PanelActions` inyectado y vuelve a mostrar el menú; no sale.
+- `[1]` → pregunta `¿Enviar el dossier redactado a FreeLLMAPI? ... [s/N]`. Solo `s` (sin distinguir mayúsculas) envía; cualquier otra respuesta escribe «explicación cancelada: no se envió nada». Con `s` se usa el mismo camino que `--explain --yes` (caché, validación estricta con el dossier).
+- `[2]` → lista `hash corto + asunto`, igual que `lupa commits`.
+- `[3]` → pide «Desde» y «Hasta [HEAD]»; sin «Desde» escribe «comparación cancelada: falta la ref de origen». Lista los archivos cambiados, igual que `lupa compare`.
+- Los errores de git o de IA se muestran en el panel y se vuelve al menú.
+- `[q]` o el fin de la entrada salen con código 0. `[r]` vuelve a dibujar el menú.
 
 ## 11. Contrato de CLI
 
