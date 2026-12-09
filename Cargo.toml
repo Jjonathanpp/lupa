@@ -119,3 +119,11 @@ path = "tests/doctor_contract.rs"
 [[test]]
 name = "cli_radar_process"
 path = "tests/cli_radar_process.rs"
+
+[[test]]
+name = "web_view_contract"
+path = "tests/web_view_contract.rs"
+
+[[test]]
+name = "radar_text_contract"
+path = "tests/radar_text_contract.rs"

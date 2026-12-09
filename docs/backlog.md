@@ -1,6 +1,6 @@
 # Backlog — lupa
 
-Estado: S-001 a S-019 y S-021 a S-025 en `GREEN`; S-020 en `Pendiente` porque `cargo llvm-cov`, `cargo audit` y `gh` no están instalados. Hito 1 publicado en `a1df0b7a9735290bcdf463cb313bf847eb55339a`; hito 2 publicado en `374925e70451474fb5e0ce0cafd2dad69714b83a`, donde coinciden `HEAD`, `main` y `origin/main`. El cierre de código anterior quedó en `443da6a15be585620d23eff5e1028a325f8cfec0`. La migración de Ollama a FreeLLMAPI quedó en `e2c4fbf`; los hitos 3 a 6 están en `f9cec51`, `15d1891`, `f73255d`, `1f53478` y `4c219b8`, todos publicados en `origin/main`. «Verde» significa tests, fmt y clippy en verde en la verificación registrada; no significa hito cerrado. El cierre formal sigue pendiente por D-39/D-40 (cobertura y `audit` sin herramientas instaladas) y no hay PR (`gh` no instalado); las revisiones finales de `ce79efc` están hechas: Rust con ADVERTENCIA sin CRITICAL/HIGH y seguridad con riesgo BAJO sin hallazgos abiertos; la ventana TOCTOU local queda como deuda aceptada. Prioridad: Alta = hito 1, Media = hito 2-3, Baja = resto.
+Estado: S-001 a S-019 y S-021 a S-026 en `GREEN`; S-020 en `Pendiente` porque `cargo llvm-cov`, `cargo audit` y `gh` no están instalados. Hito 1 publicado en `a1df0b7a9735290bcdf463cb313bf847eb55339a`; hito 2 publicado en `374925e70451474fb5e0ce0cafd2dad69714b83a`, donde coinciden `HEAD`, `main` y `origin/main`. El cierre de código anterior quedó en `443da6a15be585620d23eff5e1028a325f8cfec0`. La migración de Ollama a FreeLLMAPI quedó en `e2c4fbf`; los hitos 3 a 6 están en `f9cec51`, `15d1891`, `f73255d`, `1f53478` y `4c219b8`, todos publicados en `origin/main`. «Verde» significa tests, fmt y clippy en verde en la verificación registrada; no significa hito cerrado. El cierre formal sigue pendiente por D-39/D-40 (cobertura y `audit` sin herramientas instaladas) y no hay PR (`gh` no instalado); las revisiones finales de `ce79efc` están hechas: Rust con ADVERTENCIA sin CRITICAL/HIGH y seguridad con riesgo BAJO sin hallazgos abiertos; la ventana TOCTOU local queda como deuda aceptada. Prioridad: Alta = hito 1, Media = hito 2-3, Baja = resto.
 Todas las incógnitas están cerradas en `docs/decisiones.md`.
 El mapa oficial historia → test → evidencia está en `docs/tdd-evidence.md`.
 
@@ -19,6 +19,7 @@ Límites del estado actual: el hito 2 se puede pedir por CLI con `--explain --ye
 | S-021 | Servir la ficha Radar en navegador local | Alta | 1 | `get_root_serves_radar_html_with_citations` | GREEN |
 | S-023 | Panel: [1] explica con consentimiento s/N, [2] commits, [3] compara refs y vuelve al menú | Media | 3 | `explain_runs_only_after_explicit_consent` | GREEN |
 | S-025 | Subcomandos `radar` (ficha en texto) y `doctor` (git, FreeLLMAPI y clave) | Media | 3 | `doctor_explains_how_to_fix_each_missing_piece` | GREEN |
+| S-026 | Vista web renovada (cabecera, resumen, riesgos agrupados, citas como etiquetas) y `radar` en texto con secciones y color | Media | 2 | `risks_are_grouped_with_readable_labels_and_long_lists_fold` | GREEN |
 
 S-001 y S-003 comparten test: ambas se validan en la misma ficha. Está declarado.
 

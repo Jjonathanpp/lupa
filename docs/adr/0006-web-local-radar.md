@@ -54,3 +54,11 @@ lupa --repo <ruta> --serve [--port <0-65535>] [--data-dir <ruta>]
 Aceptado e implementado. Primer par RED `a5d3baa` / GREEN-refactor `ebb9e75` (20 tests en `web_contract`) y cierre final con RED `ef00fb7`, `3447dfb`, `3a059cb`, `dee4fa2`, `7825cce`, `9e65a46`, `4d9e607` y GREEN/refactor `89d4369`, `3d77e13`, `96534c8`, `fbae692`, `3496ec2`, `e30ae7f`, `54f29b7`, `1bf1ae8`. Verificación final: `cargo test --all-targets` → exit 0, 26 passed, 0 failed; `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` → exit 0. Prueba manual real con `--port 0`: STATUS1=200, HAS_RADAR=True, HAS_CITATION=True, CACHE1_MISS=True, CACHE2_HIT=True, FINGERPRINT_CHANGED=True, CSP=default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none', NOSNIFF=nosniff, FRAME=DENY, BAD_HOST_403=True, NO_RADAR_IN_403=True, GOOD_HOST_200=True y PROC_STOPPED=True. Cobertura (`cargo llvm-cov`), auditoría (`cargo audit`) y PR (`gh`) siguen NO EJECUTADOS; ver `docs/tdd-evidence.md`.
 
 - Alcance de esta evidencia: estado tras `1bf1ae8`. Las verificaciones y la prueba manual son las aportadas para este cierre; no se ejecutaron `cargo llvm-cov`, `cargo audit` ni `gh`.
+
+## Nota 2026-12-09 — renovación visual (S-026)
+
+Se mantiene la paleta y la tipografía fijadas por el usuario. Se agregan solo
+dos tonos de apoyo para estados (`--warn:#F59E0B`, `--info:#38BDF8`) y un fondo
+secundario (`--card2:#111830`). La página sigue sin scripts, sin `@import` y sin
+URLs remotas; los riesgos largos se pliegan con `<details>` (sin JS). Contrato
+en `tests/web_view_contract.rs`.

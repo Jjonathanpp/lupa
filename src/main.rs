@@ -12,7 +12,7 @@ use lupa::web::cli::{parse_args, Command};
 use lupa::web::config::{platform_data_dir, resolve_data_dir, WebConfig};
 use lupa::web::server::serve;
 use std::env;
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -74,8 +74,8 @@ fn run_web(repo: PathBuf, port: u16, override_dir: Option<PathBuf>) -> ExitCode 
     }
 }
 
-/// Imprime la ficha del Radar en texto (mismas líneas citadas que el
-/// dossier, ya redactadas) y sale. Usa la misma caché que la web.
+/// Imprime la ficha del Radar en texto (secciones, citas y texto redactado)
+/// y sale. Usa la misma caché que la web; en una terminal, con color.
 fn run_radar(repo: PathBuf, override_dir: Option<PathBuf>) -> ExitCode {
     let git = match GitProvider::new(&repo) {
         Ok(git) => git,
@@ -98,18 +98,11 @@ fn run_radar(repo: PathBuf, override_dir: Option<PathBuf>) -> ExitCode {
         Ok(card) => card,
         Err(error) => return fail(&error),
     };
-    let text = lupa::dossier::build(&card, usize::MAX);
+    let color = io::stdout().is_terminal();
+    let text = lupa::radar::render_text(&card, color);
     let stdout = io::stdout();
     let mut out = stdout.lock();
-    if write!(
-        out,
-        "RADAR — {}
-
-{text}",
-        repo.display()
-    )
-    .is_err()
-    {
+    if write!(out, "{text}").is_err() {
         return ExitCode::from(1);
     }
     ExitCode::SUCCESS
