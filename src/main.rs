@@ -74,6 +74,56 @@ fn run_web(repo: PathBuf, port: u16, override_dir: Option<PathBuf>) -> ExitCode 
     }
 }
 
+/// Imprime la ficha del Radar en texto (mismas líneas citadas que el
+/// dossier, ya redactadas) y sale. Usa la misma caché que la web.
+fn run_radar(repo: PathBuf, override_dir: Option<PathBuf>) -> ExitCode {
+    let git = match GitProvider::new(&repo) {
+        Ok(git) => git,
+        Err(error) => return fail(&error),
+    };
+    let env_dir = env::var_os("LUPA_DATA_DIR").map(PathBuf::from);
+    let platform = platform_data_dir();
+    let data_dir = match resolve_data_dir(
+        &repo,
+        override_dir.as_deref(),
+        env_dir.as_deref(),
+        platform.as_deref(),
+    ) {
+        Ok(path) => path,
+        Err(error) => return fail(&error),
+    };
+    let card = match lupa::cache::load_or_build(&repo, &git, &data_dir, || {
+        lupa::radar::build_card(&repo, &git)
+    }) {
+        Ok(card) => card,
+        Err(error) => return fail(&error),
+    };
+    let text = lupa::dossier::build(&card, usize::MAX);
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    if write!(
+        out,
+        "RADAR — {}
+
+{text}",
+        repo.display()
+    )
+    .is_err()
+    {
+        return ExitCode::from(1);
+    }
+    ExitCode::SUCCESS
+}
+
+fn run_doctor_cli(repo: PathBuf) -> ExitCode {
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    match lupa::doctor::run_doctor(&lupa::doctor::RealProbes { repo: &repo }, &mut out) {
+        Ok(code) => ExitCode::from(code as u8),
+        Err(_) => ExitCode::from(1),
+    }
+}
+
 fn run_commits(repo: PathBuf) -> ExitCode {
     let git = match GitProvider::new(&repo) {
         Ok(git) => git,
@@ -204,6 +254,8 @@ fn main() -> ExitCode {
         Err(error) => return fail(&error),
     };
     match args.command {
+        Some(Command::Radar) => return run_radar(args.repo, args.data_dir),
+        Some(Command::Doctor) => return run_doctor_cli(args.repo),
         Some(Command::Commits) => return run_commits(args.repo),
         Some(Command::Compare { from, to }) => return run_compare(args.repo, &from, &to),
         Some(Command::Diff { from, to }) => return run_diff(args.repo, &from, &to),

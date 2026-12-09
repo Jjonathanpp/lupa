@@ -6,6 +6,8 @@ use std::path::PathBuf;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum Command {
+    Radar,
+    Doctor,
     Commits,
     Compare { from: String, to: String },
     Diff { from: String, to: String },
@@ -17,7 +19,7 @@ impl Command {
     /// Nombre del subcomando que necesita un rango de refs, si aplica.
     fn range_label(&self) -> Option<&'static str> {
         match self {
-            Command::Commits => None,
+            Command::Radar | Command::Doctor | Command::Commits => None,
             Command::Compare { .. } => Some("compare"),
             Command::Diff { .. } => Some("diff"),
             Command::Checks { .. } => Some("checks"),
@@ -32,7 +34,7 @@ impl Command {
             Command::Diff { .. } => Command::Diff { from, to },
             Command::Checks { .. } => Command::Checks { from, to },
             Command::Review { .. } => Command::Review { from, to },
-            Command::Commits => Command::Commits,
+            other @ (Command::Radar | Command::Doctor | Command::Commits) => other,
         }
     }
 }
@@ -75,6 +77,14 @@ where
     if let Some(first) = args.peek() {
         let first_str = first.as_ref().to_str().ok_or_else(invalid_argument)?;
         match first_str {
+            "radar" => {
+                command = Some(Command::Radar);
+                args.next();
+            }
+            "doctor" => {
+                command = Some(Command::Doctor);
+                args.next();
+            }
             "commits" => {
                 command = Some(Command::Commits);
                 args.next();
@@ -187,7 +197,10 @@ where
     }
 
     let review = matches!(command, Some(Command::Review { .. }));
-    if command.is_some() && (serve || data_dir.is_some() || ((explain || yes) && !review)) {
+    // `radar` usa la caché, así que es el único subcomando con --data-dir.
+    let data_dir_allowed = matches!(command, Some(Command::Radar));
+    let bad_data_dir = data_dir.is_some() && !data_dir_allowed;
+    if command.is_some() && (serve || bad_data_dir || ((explain || yes) && !review)) {
         return Err(LupaError::InvalidConfig(
             "subcomando no acepta esas banderas".to_string(),
         ));

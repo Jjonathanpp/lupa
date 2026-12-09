@@ -218,7 +218,7 @@ Comportamiento de las opciones (S-023, conectado tras los hitos 2 y 3):
 lupa [--repo <path>] [--serve [--port <0-65535>] [--data-dir <path>]]
 ```
 
-Estado real en `src/main.rs`: se despacha `--serve`. Los subcomandos `radar`, `commits`, `diff`, `review` y `doctor` están **previstos/no implementados**; no se despachan. Sin `--serve`, se abre el panel interactivo por líneas del apartado 10.
+Estado real en `src/main.rs`: se despachan `--serve`, `--explain` y los subcomandos `radar`, `doctor`, `commits`, `compare`, `diff`, `checks` y `review`. Sin `--serve`, se abre el panel interactivo por líneas del apartado 10.
 
 - `--repo`: por defecto `.`. Debe ser un repo git válido; se valida antes de abrir el puerto.
 - `--serve`: sirve la ficha del Radar por HTTP solo en `127.0.0.1`; sin IA.

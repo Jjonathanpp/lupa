@@ -111,3 +111,11 @@ path = "tests/cli_review_process.rs"
 [[test]]
 name = "readme_contract"
 path = "tests/readme_contract.rs"
+
+[[test]]
+name = "doctor_contract"
+path = "tests/doctor_contract.rs"
+
+[[test]]
+name = "cli_radar_process"
+path = "tests/cli_radar_process.rs"

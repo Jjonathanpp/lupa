@@ -9,7 +9,7 @@ Copiloto local de revisión de código, construido en Rust, pensado para uso dia
 
 ## Estado actual
 
-Código Rust y repo Git locales creados el 2026-11-29. La librería del Radar determinista del hito 1 construye una ficha con evidencia, la redacta, la guarda en caché por huella y valida repo, git y huella antes de reutilizarla; los tests de integración cubren ese flujo. El ejecutable `lupa` acepta `--repo`, abre un panel por líneas con el menú [1][2][3][q][r], puede servir la ficha en el navegador local con `--serve` y puede pedir la explicación local con `--explain --yes` (ver la sección del hito 2); en el panel, [1] explica con IA tras confirmar con `s`, [2] lista commits y [3] compara dos refs, y cada opción vuelve al menú. La CLI ya expone los subcomandos `commits`, `compare`, `diff`, `checks` y `review` (ver la sección Demo); `radar` y `doctor` siguen pendientes y la TUI con ratatui no está implementada.
+Código Rust y repo Git locales creados el 2026-11-29. La librería del Radar determinista del hito 1 construye una ficha con evidencia, la redacta, la guarda en caché por huella y valida repo, git y huella antes de reutilizarla; los tests de integración cubren ese flujo. El ejecutable `lupa` acepta `--repo`, abre un panel por líneas con el menú [1][2][3][q][r], puede servir la ficha en el navegador local con `--serve` y puede pedir la explicación local con `--explain --yes` (ver la sección del hito 2); en el panel, [1] explica con IA tras confirmar con `s`, [2] lista commits y [3] compara dos refs, y cada opción vuelve al menú. La CLI ya expone los subcomandos `radar`, `doctor`, `commits`, `compare`, `diff`, `checks` y `review` (ver la sección Demo); la TUI con ratatui no está implementada.
 El blueprint técnico fue generado por el agente `planner` de ECC y está volcado en `docs/plan.md`.
 
 Verificación registrada del hito 1: `cargo test --all-targets` → exit 0, 26 passed, 0 failed; `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` → exit 0. Esa verificación del hito 1 no cubre el cableado final del hito 2; la verificación final del hito 2 se registra en la sección siguiente. Prueba manual real con `--port 0`: primer GET 200 con Radar y cita, `CACHE1_MISS=True`, `CACHE2_HIT=True` y `FINGERPRINT_CHANGED=True` al cambiar el repo; Host inválido 403 sin Radar y Host válido 200; cabeceras `nosniff`, `DENY` y CSP fija; el proceso se detuvo. El binario git se resuelve a ruta absoluta, todo texto publicable se redacta, las citas y rutas inválidas se descartan y la ficha cacheada solo se reutiliza si coinciden repo, git, contenido y redacción; un symlink o junction en `cache`, `cache/radar` o `cache/radar/latest` se rechaza con `caché no disponible` y nunca se escribe fuera de `<data_dir>`; las hojas se escriben con `write_atomic`, que reemplaza el enlace en vez de seguirlo. Los errores de lectura se propagan en vez de producir fichas parciales. La cobertura numérica no está medida porque `cargo llvm-cov` no está instalado. `cargo audit` tampoco está instalado: auditoría NO EJECUTADA. `gh` no está instalado: sin PR. El cierre de S-021 tuvo 17 commits de código, de `a5d3baa` a `1bf1ae8`, y el commit documental final `a1df0b7` se publicó en `origin/main`; en ese momento `HEAD`, `main` y el remoto coincidían en `a1df0b7a9735290bcdf463cb313bf847eb55339a`.
@@ -51,6 +51,8 @@ Límites reales:
 Con el binario compilado, desde cualquier repo Git:
 
 ```powershell
+lupa doctor --repo C:/ruta/al/repo
+lupa radar --repo C:/ruta/al/repo
 lupa commits --repo C:/ruta/al/repo
 lupa compare --repo C:/ruta/al/repo --from base --to HEAD
 lupa diff --repo C:/ruta/al/repo --from base --to HEAD
@@ -59,6 +61,8 @@ lupa review --repo C:/ruta/al/repo --from base --to HEAD
 lupa review --repo C:/ruta/al/repo --from base --to HEAD --yes
 ```
 
+- `doctor` comprueba git y el repo, que FreeLLMAPI responda en `127.0.0.1:31415` y que exista `LUPA_FREELLMAPI_KEY`; imprime `[ok]` o `[falta]` con la forma de arreglarlo y sale con 0 solo si todo está listo. No envía nada ni imprime la clave.
+- `radar` imprime la ficha en texto, con las mismas líneas citadas y redactadas que el dossier, y sale. Acepta `--data-dir` porque usa la caché del Radar.
 - `commits` lista `hash corto + asunto` en orden.
 - `compare` lista los archivos cambiados entre dos refs validadas con `git rev-parse`.
 - `diff` publica el diff unificado ya redactado; el texto crudo solo se usa para analizar.
