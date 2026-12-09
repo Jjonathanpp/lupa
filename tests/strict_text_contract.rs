@@ -1,6 +1,6 @@
 mod support;
 
-use lupa::strict::validate_text;
+use lupa::strict::{validate_text, validate_text_with_dossier};
 use support::TempRepo;
 
 fn repo_with_readme() -> TempRepo {
@@ -84,4 +84,66 @@ fn strict_text_redacts_secret_like_citation_path() {
     let output = validate_text(&repo.path, "El proyecto es demo [token=abc.txt:1]");
 
     assert_eq!(output, "El proyecto es demo [token=[REDACTED]]");
+}
+
+fn rust_repo() -> TempRepo {
+    let repo = TempRepo::new();
+    repo.write("Cargo.toml", "[package]\nname = \"demo\"\n");
+    repo.write("src/main.rs", "use demo::run;\n");
+    repo
+}
+
+const DOSSIER: &str = "lenguaje: Rust [Cargo.toml:2]\nentrada: src/main.rs [src/main.rs:1]\n";
+
+#[test]
+fn strict_text_keeps_claim_backed_by_dossier_fact_with_same_citation() {
+    let repo = rust_repo();
+    let input = "El lenguaje es Rust [Cargo.toml:2]\nLa entrada es src/main.rs [src/main.rs:1]";
+
+    let output = validate_text_with_dossier(&repo.path, input, DOSSIER);
+
+    assert_eq!(
+        output, input,
+        "un hecho que lupa extrajo respalda su propia cita"
+    );
+}
+
+#[test]
+fn strict_text_rejects_claim_sharing_only_the_dossier_label() {
+    let repo = rust_repo();
+
+    let output =
+        validate_text_with_dossier(&repo.path, "El lenguaje es Python [Cargo.toml:2]", DOSSIER);
+
+    assert_eq!(
+        output, "no lo sé",
+        "la etiqueta del dossier no prueba el contenido"
+    );
+}
+
+#[test]
+fn strict_text_rejects_dossier_fact_used_with_another_citation() {
+    let repo = rust_repo();
+
+    let output =
+        validate_text_with_dossier(&repo.path, "El lenguaje es Rust [src/main.rs:1]", DOSSIER);
+
+    assert_eq!(
+        output, "no lo sé",
+        "el hecho solo respalda la cita con la que vino"
+    );
+}
+
+#[test]
+fn strict_text_with_dossier_still_rejects_unsafe_citation() {
+    let repo = rust_repo();
+    let dossier = "lenguaje: Rust [../secreto.txt:1]\n";
+
+    let output = validate_text_with_dossier(
+        &repo.path,
+        "El lenguaje es Rust [../secreto.txt:1]",
+        dossier,
+    );
+
+    assert_eq!(output, "no lo sé");
 }

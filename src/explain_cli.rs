@@ -50,7 +50,7 @@ pub fn run_explain<W: Write, E: Write>(
         Err(error) => return write_explanation_error(stderr, &error),
     };
 
-    let validated = crate::strict::validate_text(repo, &raw);
+    let validated = crate::strict::validate_text_with_dossier(repo, &raw, &dossier);
     writeln!(stdout, "{validated}")?;
     Ok(0)
 }

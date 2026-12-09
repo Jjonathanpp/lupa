@@ -1,7 +1,7 @@
 use crate::domain::{Claim, EvidenceRef};
 use crate::evidence::{is_valid_claim, render};
 use crate::redaction::redact;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 /// Texto fijo cuando no hay evidencia verificable (D-34).
@@ -13,12 +13,13 @@ pub const UNKNOWN: &str = "no lo sé";
 pub fn validate(repo: &Path, claims: &[Claim]) -> Vec<Claim> {
     claims
         .iter()
-        .map(|claim| validate_one(repo, claim))
+        .map(|claim| validate_one(repo, claim, &HashMap::new()))
         .collect()
 }
 
-fn validate_one(repo: &Path, claim: &Claim) -> Claim {
-    if !is_valid_claim(repo, claim) || !supported_by_cited_lines(repo, claim) {
+fn validate_one(repo: &Path, claim: &Claim, facts: &HashMap<String, Vec<String>>) -> Claim {
+    let supported = supported_by_cited_lines(repo, claim) || backed_by_dossier(claim, facts);
+    if !is_valid_claim(repo, claim) || !supported {
         return Claim {
             text: UNKNOWN.to_string(),
             evidence: Vec::new(),
@@ -33,6 +34,49 @@ fn validate_one(repo: &Path, claim: &Claim) -> Claim {
 /// Adaptador para texto libre: convierte cada línea con cita en una Claim y
 /// aplica el mismo validador estricto. Nunca interpreta el texto como orden.
 pub fn validate_text(repo: &Path, text: &str) -> String {
+    validate_text_against(repo, text, &HashMap::new())
+}
+
+/// Igual que `validate_text`, pero además acepta una afirmación si comparte
+/// una palabra significativa con el hecho que el propio lupa extrajo para esa
+/// misma cita en el dossier. El dossier es determinista y no viene del modelo;
+/// solo cuenta el texto del hecho, nunca su etiqueta, y solo para su cita.
+pub fn validate_text_with_dossier(repo: &Path, text: &str, dossier: &str) -> String {
+    validate_text_against(repo, text, &dossier_facts(dossier))
+}
+
+/// Cita renderizada (`ruta:línea`) → textos de los hechos que la usan.
+fn dossier_facts(dossier: &str) -> HashMap<String, Vec<String>> {
+    let mut facts: HashMap<String, Vec<String>> = HashMap::new();
+    for line in dossier.lines() {
+        let Some((_, rest)) = line.split_once(": ") else {
+            continue;
+        };
+        let rest = rest.trim_end();
+        let (Some(open), true) = (rest.rfind('['), rest.ends_with(']')) else {
+            continue;
+        };
+        let fact = rest[..open].trim();
+        for cite in rest[open + 1..rest.len() - 1].split(", ") {
+            facts
+                .entry(cite.trim().to_string())
+                .or_default()
+                .push(fact.to_string());
+        }
+    }
+    facts
+}
+
+fn backed_by_dossier(claim: &Claim, facts: &HashMap<String, Vec<String>>) -> bool {
+    let [reference] = claim.evidence.as_slice() else {
+        return false;
+    };
+    facts
+        .get(&render(reference))
+        .is_some_and(|texts| texts.iter().any(|fact| shares_word(&claim.text, fact)))
+}
+
+fn validate_text_against(repo: &Path, text: &str, facts: &HashMap<String, Vec<String>>) -> String {
     if text.trim().is_empty() {
         return UNKNOWN.to_string();
     }
@@ -48,8 +92,9 @@ pub fn validate_text(repo: &Path, text: &str) -> String {
         })
         .collect();
 
-    validate(repo, &claims)
-        .into_iter()
+    claims
+        .iter()
+        .map(|claim| validate_one(repo, claim, facts))
         .map(|claim| match claim.evidence.first() {
             Some(reference) => format!("{} [{}]", claim.text, redact(&render(reference))),
             None => claim.text,
