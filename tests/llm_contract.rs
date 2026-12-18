@@ -20,7 +20,7 @@ fn ok_transport(body: &RefCell<String>) -> impl Fn(&str, &str) -> std::io::Resul
 fn endpoint_model_and_budget_are_fixed() {
     assert_eq!(ENDPOINT, "http://127.0.0.1:31415");
     assert_eq!(MODEL, "auto");
-    assert_eq!(PROMPT_VERSION, "v2");
+    assert_eq!(PROMPT_VERSION, "v3");
     assert_eq!(TIMEOUT, Duration::from_secs(120));
     assert_eq!(API_KEY_ENV, "LUPA_FREELLMAPI_KEY");
 }

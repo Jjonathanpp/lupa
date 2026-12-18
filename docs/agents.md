@@ -15,7 +15,7 @@ frontend hasta que el usuario lo pida.
 | `code-reviewer` | Revisión general de cambios. |
 | `security-reviewer` | Antes de cada checkpoint y del commit final. |
 | `doc-updater` | Al cerrar hito: README, ADR y evidencia. |
-| `e2e-runner` | Cuando la TUI tenga navegación real (hito 3). |
+| `e2e-runner` | Cuando se añadan pruebas E2E de la TUI o de la SPA. |
 
 No existe un agente llamado `build`. No se usa.
 
@@ -37,4 +37,4 @@ No existe un agente llamado `build`. No se usa.
 
 ## Regla de diseño vigente
 
-No invocar agentes de diseño frontend ni skills visuales hasta que el usuario lo pida.
+La SPA ya tiene dirección visual aprobada; si se toca el diseño, hacerlo con cambios acotados y verificar con los tests del frontend (`npm run test`, `npm run build`).

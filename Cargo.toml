@@ -5,7 +5,6 @@ edition = "2021"
 license = "MIT"
 
 [dependencies]
-clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "0.9"
@@ -13,6 +12,8 @@ thiserror = "2"
 sha2 = "0.10"
 time = { version = "0.3", features = ["formatting"] }
 regex = "1"
+ratatui = { version = "0.28", features = ["crossterm"] }
+crossterm = "0.28"
 
 [[test]]
 name = "radar_deterministic"
@@ -111,3 +112,19 @@ path = "tests/cli_review_process.rs"
 [[test]]
 name = "readme_contract"
 path = "tests/readme_contract.rs"
+
+[[test]]
+name = "doctor_contract"
+path = "tests/doctor_contract.rs"
+
+[[test]]
+name = "cli_radar_process"
+path = "tests/cli_radar_process.rs"
+
+[[test]]
+name = "web_view_contract"
+path = "tests/web_view_contract.rs"
+
+[[test]]
+name = "radar_text_contract"
+path = "tests/radar_text_contract.rs"

@@ -21,7 +21,7 @@ fn explanation_cache_key_includes_dossier_model_and_prompt() {
     );
     assert_ne!(
         base,
-        key(&fingerprint, dossier, MODEL, "v3"),
+        key(&fingerprint, dossier, MODEL, "otra-version"),
         "otra versión del prompt debe dar otra clave"
     );
 }

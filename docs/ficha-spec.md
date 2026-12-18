@@ -203,13 +203,14 @@ RADAR — <repo>
 [1] Explicar con IA   [2] Ver commits   [3] Comparar ramas   [q] Salir   [r] Redibujar
 ```
 
-Comportamiento de las opciones mientras sus historias no están implementadas:
+Comportamiento de las opciones (S-023, conectado tras los hitos 2 y 3):
 
-- `[1]` → escribe: «Explicación con IA: disponible en el hito 2».
-- `[2]` → escribe: «Lista de commits: disponible en el hito 3».
-- `[3]` → escribe: «Comparación de ramas: disponible en el hito 3».
-- `[q]` sale con código 0. `[r]` vuelve a dibujar la ficha.
-- Ninguna opción lanza IA ni modifica el repo analizado.
+- `apply_key` es pura: traduce `[1]`, `[2]` y `[3]` a `MenuAction` y nunca lanza IA ni toca el repo. `run_panel` ejecuta la acción con un `PanelActions` inyectado y vuelve a mostrar el menú; no sale.
+- `[1]` → pregunta `¿Enviar el dossier redactado a FreeLLMAPI? ... [s/N]`. Solo `s` (sin distinguir mayúsculas) envía; cualquier otra respuesta escribe «explicación cancelada: no se envió nada». Con `s` se usa el mismo camino que `--explain --yes` (caché, validación estricta con el dossier).
+- `[2]` → lista `hash corto + asunto`, igual que `lupa commits`.
+- `[3]` → pide «Desde» y «Hasta [HEAD]»; sin «Desde» escribe «comparación cancelada: falta la ref de origen». Lista los archivos cambiados, igual que `lupa compare`.
+- Los errores de git o de IA se muestran en el panel y se vuelve al menú.
+- `[q]` o el fin de la entrada salen con código 0. `[r]` vuelve a dibujar el menú.
 
 ## 11. Contrato de CLI
 
@@ -217,13 +218,15 @@ Comportamiento de las opciones mientras sus historias no están implementadas:
 lupa [--repo <path>] [--serve [--port <0-65535>] [--data-dir <path>]]
 ```
 
-Estado real en `src/main.rs`: se despacha `--serve`. Los subcomandos `radar`, `commits`, `diff`, `review` y `doctor` están **previstos/no implementados**; no se despachan. Sin `--serve`, se abre el panel interactivo por líneas del apartado 10.
+Estado real en `src/main.rs`: se despachan `--serve`, `--explain` y los subcomandos `radar`, `doctor`, `commits`, `compare`, `diff`, `checks`, `review`, `export`, `history` y `tui`. Sin `--serve`, se abre el panel interactivo por líneas del apartado 10 o la TUI con `lupa tui`.
+
+> Nota 2026-12-18: la web vigente es una SPA React + Vite embebida que consume la API JSON `/api/*` (ver `README.md` y ADR 0006). Los detalles multipágina de este apartado son el contrato histórico que precedió a la SPA.
 
 - `--repo`: por defecto `.`. Debe ser un repo git válido; se valida antes de abrir el puerto.
 - `--serve`: sirve la ficha del Radar por HTTP solo en `127.0.0.1`; sin IA.
-- `--port`: por defecto `7878` (`DEFAULT_PORT` en `src/web/config.rs`); `0` deja que el sistema elija y se imprime `listening on 127.0.0.1:<puerto>` en stdout con `writeln!` y `flush`.
+- `--port`: por defecto `7878` (`DEFAULT_PORT` en `src/interfaces/web/config.rs`); `0` deja que el sistema elija y se imprime `listening on 127.0.0.1:<puerto>` en stdout con `writeln!` y `flush`.
 - `--data-dir`: `LUPA_DATA_DIR`, o `LOCALAPPDATA/lupa` en Windows, o `XDG_DATA_HOME/lupa`, o `HOME/.local/share/lupa`. Si no hay ninguno o queda dentro del repo, error de configuración (código `4`) antes de crear nada.
-- Cualquier argumento no reconocido: error de configuración con código `4` y una línea en stderr (`src/web/cli.rs`). El parseo usa `env::args_os()` y `parse_args_from`; un argumento no UTF-8 devuelve el mensaje fijo `argumento no válido` (código `4`) en vez de panic.
+- Cualquier argumento no reconocido: error de configuración con código `4` y una línea en stderr (`src/interfaces/cli.rs`). El parseo usa `env::args_os()` y `parse_args_from`; un argumento no UTF-8 devuelve el mensaje fijo `argumento no válido` (código `4`) en vez de panic.
 
 ### Contrato HTTP del modo `--serve`
 
@@ -283,7 +286,7 @@ Diferidas: `ratatui` (hito 3), cliente HTTP (hito 2).
 «Menos de 10 segundos» se mide con:
 
 ```powershell
-Measure-Command { lupa --repo C:/Users/jonat/Documents/rust/lupa-demo radar }
+Measure-Command { lupa --repo <ruta-de-un-repo-demo> radar }
 ```
 
 Es un objetivo de experiencia, **no** un assertion automatizado. No entra en los tests.

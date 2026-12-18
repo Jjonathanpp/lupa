@@ -1,6 +1,10 @@
-use lupa::panel::{apply_key, render_startup_panel, KeyResult};
+use lupa::panel::{
+    apply_key, render_startup_panel, run_panel, KeyResult, MenuAction, PanelActions,
+};
+use std::cell::RefCell;
+use std::io::{self, Write};
 
-const REPO: &str = "C:/Users/jonat/Documents/rust/lupa-demo";
+const REPO: &str = "demo";
 
 fn stdout_for(key: char) -> (String, KeyResult) {
     let mut stdout = Vec::new();
@@ -14,10 +18,7 @@ fn startup_panel_shows_radar_and_unavailable_menu_message() {
     let panel = render_startup_panel(REPO);
     let lines: Vec<&str> = panel.lines().collect();
 
-    assert_eq!(
-        lines.first().copied(),
-        Some("RADAR — C:/Users/jonat/Documents/rust/lupa-demo")
-    );
+    assert_eq!(lines.first().copied(), Some("RADAR — demo"));
 
     let menu = lines
         .iter()
@@ -43,26 +44,25 @@ fn startup_panel_shows_radar_and_unavailable_menu_message() {
 }
 
 #[test]
-fn number_keys_print_unavailable_messages_and_exit_zero_without_effects() {
+fn number_keys_request_menu_actions_without_exiting_or_side_effects() {
     let cases = [
-        ('1', "Explicación con IA: disponible en el hito 2"),
-        ('2', "Lista de commits: disponible en el hito 3"),
-        ('3', "Comparación de ramas: disponible en el hito 3"),
+        ('1', MenuAction::Explain),
+        ('2', MenuAction::Commits),
+        ('3', MenuAction::Compare),
     ];
 
     for (key, expected) in cases {
         let (stdout, result) = stdout_for(key);
 
         assert_eq!(
-            stdout,
-            format!("{expected}\n"),
-            "stdout de la tecla {key:?}"
+            stdout, "",
+            "la tecla {key:?} no escribe: la acción la hace el bucle"
         );
-        assert_eq!(result.exit_code, Some(0), "código de la tecla {key:?}");
-        assert!(!result.redraw, "la tecla {key:?} no debe redibujar");
+        assert_eq!(result.action, Some(expected), "acción de la tecla {key:?}");
+        assert_eq!(result.exit_code, None, "la tecla {key:?} vuelve al menú");
         assert!(
             result.side_effects.is_empty(),
-            "la tecla {key:?} no debe lanzar IA ni tocar el repo: {:?}",
+            "apply_key no lanza IA ni toca el repo: {:?}",
             result.side_effects
         );
     }
@@ -99,12 +99,98 @@ fn unknown_keys_are_ignored() {
 }
 
 #[test]
-fn manifest_does_not_depend_on_ratatui() {
-    let manifest = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
-        .expect("Cargo.toml debe existir");
+fn panel_module_does_not_depend_on_ratatui() {
+    let panel_source = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/interfaces/panel.rs"
+    ))
+    .expect("src/panel.rs debe existir");
 
     assert!(
-        !manifest.contains("ratatui"),
+        !panel_source.contains("ratatui"),
         "D-28: el panel del hito 1 no debe depender de ratatui"
     );
+}
+
+#[derive(Default)]
+struct FakeActions {
+    calls: RefCell<Vec<String>>,
+}
+
+impl PanelActions for FakeActions {
+    fn explain(&self, out: &mut dyn Write) -> io::Result<()> {
+        self.calls.borrow_mut().push("explain".into());
+        writeln!(out, "EXPLICACION")
+    }
+    fn commits(&self, out: &mut dyn Write) -> io::Result<()> {
+        self.calls.borrow_mut().push("commits".into());
+        writeln!(out, "abc123 primer commit")
+    }
+    fn compare(&self, from: &str, to: &str, out: &mut dyn Write) -> io::Result<()> {
+        self.calls
+            .borrow_mut()
+            .push(format!("compare {from}..{to}"));
+        writeln!(out, "src/main.rs")
+    }
+}
+
+fn run_script(script: &str) -> (i32, String, Vec<String>) {
+    let actions = FakeActions::default();
+    let mut out = Vec::new();
+    let code = run_panel(REPO, script.as_bytes(), &mut out, &actions).unwrap();
+    let calls = actions.calls.borrow().clone();
+    (code, String::from_utf8(out).unwrap(), calls)
+}
+
+#[test]
+fn explain_runs_only_after_explicit_consent() {
+    let (code, out, calls) = run_script(concat!("1\n", "n\n", "q\n"));
+    assert_eq!(code, 0);
+    assert!(calls.is_empty(), "sin «s» no se envía nada: {calls:?}");
+    assert!(out.contains("[s/N]"), "debe pedir consentimiento: {out}");
+    assert!(out.contains("no se envió nada"), "{out}");
+
+    let (_, out, calls) = run_script(concat!("1\n", "s\n", "q\n"));
+    assert_eq!(calls, vec!["explain"]);
+    assert!(out.contains("EXPLICACION"), "{out}");
+}
+
+#[test]
+fn commits_and_compare_run_and_return_to_menu() {
+    // [2]; [3] main→feature; [3] main→(vacío = HEAD); [q]
+    let (code, out, calls) = run_script(concat!(
+        "2\n",
+        "3\n",
+        "main\n",
+        "feature\n",
+        "3\n",
+        "main\n",
+        "\n",
+        "q\n"
+    ));
+
+    assert_eq!(code, 0);
+    assert_eq!(
+        calls,
+        vec!["commits", "compare main..feature", "compare main..HEAD"]
+    );
+    assert!(out.contains("abc123 primer commit"), "{out}");
+    assert!(
+        out.matches("[1] Explicar con IA").count() >= 4,
+        "el menú se vuelve a mostrar tras cada acción: {out}"
+    );
+}
+
+#[test]
+fn compare_without_base_ref_does_nothing() {
+    let (_, out, calls) = run_script(concat!("3\n", "\n", "q\n"));
+    assert!(calls.is_empty(), "{calls:?}");
+    assert!(out.contains("comparación cancelada"), "{out}");
+}
+
+#[test]
+fn end_of_input_exits_zero() {
+    let (code, _, calls) = run_script("2\n");
+    assert_eq!(code, 0);
+    assert_eq!(calls, vec!["commits"]);
 }

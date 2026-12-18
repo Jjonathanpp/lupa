@@ -1,101 +1,224 @@
 # lupa
 
-Copiloto local de revisión de código, construido en Rust, pensado para uso diario.
+**Copiloto local de revisión de código.** Radar para entender un repositorio desconocido, Lupa para revisar un cambio concreto: commits, diferencias, chequeos deterministas y explicación con citas verificables.
 
-## Idea en dos lentes
+[![CI](https://github.com/Jjonathanpp/lupa/actions/workflows/ci.yml/badge.svg)](https://github.com/Jjonathanpp/lupa/actions/workflows/ci.yml)
+![Rust](https://img.shields.io/badge/Rust-2021-000?logo=rust&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-green)
 
-- **Radar** (gran angular): entrás a un repo cualquiera y te dice de qué va, leyendo solo los archivos clave.
-- **Lupa** (zoom): revisás un cambio concreto: commits, diferencias, hallazgos.
+## Qué hace
 
-## Estado actual
+| Vista | Qué te da |
+|---|---|
+| **Radar** | Ficha determinista del repo: lenguajes, manifiestos, licencia, puntos de entrada, comandos de arranque, hechos de Git, tests, CI, riesgos, mapa de carpetas y archivos clave, siempre con citas `archivo:línea`. |
+| **Lupa** | Lista de commits, comparación entre refs, diff unificado, chequeos de secretos/TODO/archivos grandes/lockfile, revisión opcional con IA y exportación de un resumen PR en Markdown. |
+| **Web local** | SPA React + Vite servida por el propio binario en `127.0.0.1`: Radar, historial del ledger, resumen PR y explicación con vista previa, token anti-falsificación y consentimiento explícito. |
+| **TUI** | Interfaz de terminal con ratatui para recorrer el Radar, commits, compare, diff, checks, explicación, review, export, historial, ayuda y ajustes. |
+| **CLI** | Los mismos flujos automatizables desde los subcomandos `radar`, `doctor`, `commits`, `compare`, `diff`, `checks`, `review`, `export`, `history` y `tui`. |
 
-Código Rust y repo Git locales creados el 2026-11-29. La librería del Radar determinista del hito 1 construye una ficha con evidencia, la redacta, la guarda en caché por huella y valida repo, git y huella antes de reutilizarla; los tests de integración cubren ese flujo. El ejecutable `lupa` acepta `--repo`, abre un panel por líneas con el menú [1][2][3][q][r], puede servir la ficha en el navegador local con `--serve` y puede pedir la explicación local con `--explain --yes` (ver la sección del hito 2); [1][2][3] solo avisan de su hito. La CLI ya expone los subcomandos `commits`, `compare`, `diff`, `checks` y `review` (ver la sección Demo); `radar` y `doctor` siguen pendientes y la TUI con ratatui no está implementada.
-El blueprint técnico fue generado por el agente `planner` de ECC y está volcado en `docs/plan.md`.
+La IA es **opcional** y solo se llama a través de **FreeLLMAPI** en loopback (`127.0.0.1:31415`). lupa no escribe en el repositorio analizado, no hace commit, no hace push y no ejecuta auto-fix.
 
-Verificación registrada del hito 1: `cargo test --all-targets` → exit 0, 26 passed, 0 failed; `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` → exit 0. Esa verificación del hito 1 no cubre el cableado final del hito 2; la verificación final del hito 2 se registra en la sección siguiente. Prueba manual real con `--port 0`: primer GET 200 con Radar y cita, `CACHE1_MISS=True`, `CACHE2_HIT=True` y `FINGERPRINT_CHANGED=True` al cambiar el repo; Host inválido 403 sin Radar y Host válido 200; cabeceras `nosniff`, `DENY` y CSP fija; el proceso se detuvo. El binario git se resuelve a ruta absoluta, todo texto publicable se redacta, las citas y rutas inválidas se descartan y la ficha cacheada solo se reutiliza si coinciden repo, git, contenido y redacción; un symlink o junction en `cache`, `cache/radar` o `cache/radar/latest` se rechaza con `caché no disponible` y nunca se escribe fuera de `<data_dir>`; las hojas se escriben con `write_atomic`, que reemplaza el enlace en vez de seguirlo. Los errores de lectura se propagan en vez de producir fichas parciales. La cobertura numérica no está medida porque `cargo llvm-cov` no está instalado. `cargo audit` tampoco está instalado: auditoría NO EJECUTADA. `gh` no está instalado: sin PR. El cierre de S-021 tuvo 17 commits de código, de `a5d3baa` a `1bf1ae8`, y el commit documental final `a1df0b7` se publicó en `origin/main`; en ese momento `HEAD`, `main` y el remoto coincidían en `a1df0b7a9735290bcdf463cb313bf847eb55339a`.
+## Cómo está hecha
 
-## Estado de la explicación local (hito 2)
+Backend Rust organizado por capas, con dependencias apuntando hacia dentro:
 
-La librería del hito 2 sigue igual y la CLI ya la expone:
-
-- Dossier compacto y redactado, con límite de 12.000 caracteres (S-007).
-- Cliente FreeLLMAPI local: solo `http://127.0.0.1:31415`, modelo `auto`, prompt `v2` y plazo total de 120 s (S-008). La API key se lee de `LUPA_FREELLMAPI_KEY`; nunca se guarda en el repo.
-- Validador estricto en la librería: las afirmaciones sin cita pasan a «no lo sé» (S-009).
-- Consentimiento obligatorio: `Consent::for_dossier` queda ligado al dossier y se exige antes de enviar o de leer la caché (S-011).
-- Caché de explicación (S-010): texto guardado en `<data_dir>/cache/explanation/<clave>.txt`. La clave es sha256 de prefijo + huella del repo + dossier + modelo + versión del prompt, con longitudes big-endian y salida hex minúsculo de 64. Un acierto no envía el dossier; un fallo de caché devuelve `caché no disponible\n` y nunca se convierte en envío. Antes de crear o abrir archivos, `ensure_plain_directory` y `ensure_cache_directories` validan `cache` y `cache/explanation` antes y después de `create_dir_all`: rechazan enlaces y junctions para que lectura y escritura no salgan de `<data_dir>`. `read_explanation_file` mide con `fs::metadata` antes de `fs::read` y vuelve a comprobar el tamaño leído; el límite sigue siendo 1.000.000 bytes y el error fijo es `caché corrupta: explicación inválida`. El contrato Windows `explanation_cache_rejects_junction_at_second_level` de `443da6a` cubre también un junction en `data/cache/explanation` para `load` y `save` y comprueba que no se sobrescribe el destino; `explanation_cache_contract` → 13/13.
-
-### Pedir la explicación por CLI
-
-```powershell
-lupa --repo C:/Users/jonat/Documents/rust/lupa --explain --yes
+```text
+src/
+├── domain/           # Modelos puros y errores de dominio (card, claim, commit, diff, risk, mod, git_facts)
+├── application/      # Casos de uso: radar, cache, checks, doctor, dossier, explain_cli,
+│                     # explanation, export, review, strict, summary
+├── infrastructure/   # Adaptadores: git, facts/*, evidence, fingerprint, redaction,
+│                     # cache_guard, explanation_cache, ledger, llm, repo
+├── interfaces/       # Entradas: cli, panel (líneas), tui (ratatui), web (SPA + API JSON)
+├── lib.rs            # Declara las capas y mantiene re-exports de compatibilidad
+└── main.rs           # Punto de entrada del binario
 ```
 
-- Sin `--yes` imprime `consentimiento requerido\n` en stderr y sale con 1; no se envía nada.
-- Con `--yes`, arma el dossier, consulta la caché y, si no hay acierto, llama a FreeLLMAPI local. Imprime el texto validado en stdout. Ese `--yes` es el consentimiento del dossier: implica aceptar que FreeLLMAPI lo enrute a proveedores gratuitos de terceros, no solo que se use un servicio en loopback.
-- `--data-dir <ruta>` elige el directorio de datos. Sin esa opción se usa `LUPA_DATA_DIR` y, si tampoco está, el directorio de plataforma; si no hay ninguno, falla con código 4 y no inventa una ruta dentro del repo.
-- Errores fijos: `servidor de IA local no disponible\n` si el transporte local falla o la respuesta no es utilizable, `falta la API key de FreeLLMAPI (LUPA_FREELLMAPI_KEY)\n` si hay que enviar y no hay clave (un acierto de caché no lee la clave), y `caché no disponible\n` si la caché falla o no se puede usar; un fallo de caché no dispara el envío.
-- Un `--data-dir` dentro del repo se rechaza con código 4 y `configuración inválida: el directorio de datos no puede estar dentro del repo`; no se crea el directorio.
-- La explicación pasa por `strict::validate_text`: cada línea cuya cita no se puede verificar (ruta segura, línea existente y al menos una palabra compartida de 4+ caracteres que no sea stopword) se convierte en `no lo sé`. Solo se acepta una cita, al final de la línea, con puntuación final tolerada; la cita se redacta antes de imprimirse y una respuesta vacía se convierte en `no lo sé`.
+Frontend por features, sin router externo y con fuentes locales:
 
-Límites reales:
+```text
+frontend/src/
+├── app/              # App, router por History API y navegación
+├── shared/           # Cliente API, tipos, componentes reutilizables y estilos
+├── features/
+│   ├── radar/        # Radar y sus componentes de citas, riesgos, carpetas y claims
+│   ├── history/      # Historial local
+│   ├── summary/      # Resumen PR
+│   └── explain/      # Explicación con consentimiento y vista previa
+└── test/             # Vitest + Testing Library
+```
 
-- La explicación se puede pedir por CLI, pero no desde el panel ni desde la web: la tecla `1` y la página del Radar no cambian. No hay vista previa interactiva del dossier ni botón de consentimiento en pantalla; el consentimiento es el flag `--yes`.
-- `explain_cached` no valida el texto: la caché guarda el texto crudo del modelo y `run_explain` aplica `strict::validate_text` al leer. Por eso una entrada cacheada se vuelve a validar en cada ejecución, y la validación no forma parte de la clave de caché.
-- Hitos 1 a 6 publicados en `origin/main`; el último commit de código es `d35022c`. La migración a FreeLLMAPI y el fix del parser de diff también están publicados.
-- Privacidad: FreeLLMAPI corre en `127.0.0.1`, pero enruta el dossier a proveedores gratuitos de terceros. El dossier ya va redactado y limitado a 12.000 caracteres, y el consentimiento sigue siendo obligatorio; aun así, el contenido seleccionado del repo sale de esta máquina. FreeLLMAPI solo funciona con la app abierta en esta PC, la latencia y disponibilidad de los modelos gratis varían y el cupo es compartido con OpenCode.
-- Verificación de la migración a FreeLLMAPI: `cargo test --all-targets` → exit 0, 182 passed / 0 failed en 26 bloques; `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` → exit 0. Se ejecutó con `CARGO_TARGET_DIR` alterno porque otro proceso mantenía bloqueado `target\debug\lupa.exe`. Prueba real con la app FreeLLMAPI abierta: `lupa --repo . --explain --yes` → exit 0 en 11,1 s, respuesta cacheada y `strict::validate_text` la redujo a `no lo sé` porque el modelo gratuito no citó.
-- NO EJECUTADOS: cobertura numérica (`cargo llvm-cov` no instalado), `cargo audit` (no instalado) y PR (`gh` no instalado). La prueba real con FreeLLMAPI sí se ejecutó; la antigua prueba con `ollama` nunca se hizo porque no estaba instalado. La verificación final en `443da6a` sí se ejecutó: `cargo test --all-targets` → exit 0, 145 passed / 0 failed en 22 bloques; `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings` y `git diff --check` → exit 0, solo avisos LF→CRLF. El escaneo de secretos solo encontró `sk-live-SECRETVALUE`, una cadena sintética en `src/redaction.rs`. Las revisiones finales de `ce79efc` ya están hechas: Rust con ADVERTENCIA, sin CRITICAL/HIGH, con los 2 HIGH previos cerrados; seguridad con riesgo BAJO, sin hallazgos abiertos ni regresiones de consentimiento, envío tras fallo de caché, filtrado de errores ni llamadas remotas nuevas. Queda la ventana TOCTOU local como deuda aceptada: se validan rutas, no handles.
+El build de la SPA se emite en `src/interfaces/web/static/` y `build.rs` lo embebe en el binario. El servidor solo escucha en `127.0.0.1`, valida Host y sirve la SPA con CSP estricta y la API JSON bajo `/api/*`.
+
+### API local
+
+| Método | Ruta | Uso |
+|---|---|---|
+| `GET` | `/api/health` | Estado del servidor local. |
+| `GET` | `/api/radar` | Ficha Radar redactada, con huella y caché. |
+| `GET` | `/api/history` | Entradas del ledger, más recientes primero y redactadas. |
+| `GET` | `/api/explain` | Vista previa del dossier redactado, huella y token. |
+| `POST` | `/api/explain` | Explicación IA tras consentimiento explícito; exige token y huella vigentes (409 si el repo cambió). |
+| `POST` | `/api/summary` | Resumen PR Markdown determinista para dos refs; registra `export`. |
+
+Cualquier otra ruta de la SPA devuelve `index.html` (client-side routing); los recursos ausentes y las rutas `/api/*` desconocidas devuelven 404.
+
+## Qué hay en el repo
+
+```text
+.
+├── .github/workflows/ci.yml   # CI: backend Rust en windows-latest y frontend en ubuntu-latest
+├── Cargo.toml / Cargo.lock    # Dependencias Rust fijadas
+├── build.rs                   # Embebe src/interfaces/web/static en el binario
+├── src/                       # Backend por capas (ver arriba)
+├── frontend/                  # SPA React + TypeScript + Vite + tests Vitest
+├── tests/                     # Contratos de integración/CLI/API y soporte de fixtures
+├── docs/                      # ADRs, backlog, memoria, threat model y evidencia TDD
+├── README.md
+└── VERIFICATION_REPORT.md
+```
+
+## Requisitos
+
+- **Rust stable** (edición 2021; verificado con 1.96.0) y Cargo.
+- **Git** disponible en `PATH` (lupa resuelve el binario a ruta absoluta).
+- **Node.js 24 + npm** solo si vas a desarrollar o reconstruir el frontend; el binario compilado ya incluye la SPA.
+
+## Levantar el proyecto
+
+```bash
+git clone https://github.com/Jjonathanpp/lupa.git
+cd lupa
+cargo build --release
+cargo run -- --repo <ruta-al-repo> --serve --port 7878
+```
+
+Abre `http://127.0.0.1:7878`. Usa `--port 0` para que el sistema elija un puerto libre (se imprime el puerto real) y `--data-dir <ruta-fuera-del-repo>` para elegir dónde viven caché, explicaciones y ledger. Si no se indica `--data-dir`, se usa `LUPA_DATA_DIR` y luego el directorio de datos de la plataforma.
+
+### Desarrollo del frontend
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+En desarrollo, Vite sirve la SPA en `http://localhost:5173` y proxya `/api` a `LUPA_WEB_URL` (por defecto `http://127.0.0.1:7878`). Para actualizar la SPA embebida en el binario:
+
+```bash
+cd frontend
+npm run build
+```
+
+Esto escribe en `src/interfaces/web/static/`; luego recompila con `cargo build`.
+
+### Otras interfaces
+
+```bash
+# Panel interactivo por líneas
+cargo run -- --repo <ruta-al-repo>
+
+# TUI con ratatui
+cargo run -- tui --repo <ruta-al-repo> [--data-dir <ruta>]
+
+# Explicación IA con consentimiento explícito
+cargo run -- --repo <ruta-al-repo> --explain --yes [--data-dir <ruta>]
+```
+
+Sin `--yes`, `--explain` imprime `consentimiento requerido` y no envía nada. En la web, el envío exige marcar la casilla de consentimiento y el token de la vista previa; si el repo cambió entre la vista previa y el envío, la API responde 409 sin leer caché ni llamar al modelo.
 
 ## Demo
 
-Con el binario compilado, desde cualquier repo Git:
+```bash
+# Inspeccionar commits recientes
+lupa commits --repo <ruta-al-repo>
 
-```powershell
-lupa commits --repo C:/ruta/al/repo
-lupa compare --repo C:/ruta/al/repo --from base --to HEAD
-lupa diff --repo C:/ruta/al/repo --from base --to HEAD
-lupa checks --repo C:/ruta/al/repo --from base --to HEAD
-lupa review --repo C:/ruta/al/repo --from base --to HEAD
-lupa review --repo C:/ruta/al/repo --from base --to HEAD --yes
+# Comparar dos referencias
+lupa compare --repo <ruta-al-repo> --from <ref-base> --to <ref-head>
+
+# Ver el diff unificado
+lupa diff --repo <ruta-al-repo> --from <ref-base> --to <ref-head>
+
+# Chequeos deterministas sobre el diff (secretos, TODO, archivos grandes, lockfile)
+lupa checks --repo <ruta-al-repo> --from <ref-base> --to <ref-head>
+
+# Revisión determinista + IA opcional (sin --yes solo imprime los hallazgos deterministas)
+lupa review --repo <ruta-al-repo> --from <ref-base> --to <ref-head>
+
+# Resumen PR en Markdown y registro en el ledger
+lupa export --repo <ruta-al-repo> --from <ref-base> --to <ref-head> --data-dir <ruta-datos>
+
+# Historial local, más reciente primero
+lupa history --repo <ruta-al-repo> --data-dir <ruta-datos>
 ```
 
-- `commits` lista `hash corto + asunto` en orden.
-- `compare` lista los archivos cambiados entre dos refs validadas con `git rev-parse`.
-- `diff` publica el diff unificado ya redactado; el texto crudo solo se usa para analizar.
-- `checks` aplica reglas fijas (secreto, TODO/FIXME, archivo grande, lockfile faltante).
-- `review` imprime los hallazgos deterministas. Sin `--yes` no abre la red y avisa que la revisión IA fue omitida; con `--yes` envía el dossier redactado al modelo local y valida cada cita. Si el modelo no responde, el comando sigue con exit 0 y avisa que la IA no está disponible.
+La evidencia real de RED/GREEN por historia está en [`docs/tdd-evidence.md`](docs/tdd-evidence.md).
 
-La evidencia RED/GREEN de cada historia, con los comandos exactos y los commits, está publicada en [docs/tdd-evidence.md](docs/tdd-evidence.md).
+## Seguridad y privacidad
 
-## Mapa de notas
+- **Solo loopback:** el servidor web escucha en `127.0.0.1` y rechaza un `Host` que no sea `localhost` o `127.0.0.1`.
+- **Redacción obligatoria:** todo texto que se publica o se envía a la IA pasa por redacción de secretos; las citas y rutas se validan antes de mostrarse.
+- **Citas estrictas:** cada línea de la explicación debe respaldarse con una cita verificable del dossier; si no, se convierte en `no lo sé`.
+- **Consentimiento explícito:** la IA solo se llama con `--yes`, confirmación en la TUI o casilla + token en la web. El dossier se envía a proveedores gratuitos de terceros a través de FreeLLMAPI aunque el transporte sea local; el consentimiento cubre ese envío.
+- **API key fuera del repo:** `LUPA_FREELLMAPI_KEY` se lee del entorno y nunca se guarda ni se imprime. `.env` está en `.gitignore`.
+- **Caché y ledger fuera del repo:** `--data-dir` no puede apuntar dentro del repositorio analizado. La caché del Radar y de explicaciones rechaza enlaces/junctions y escribe de forma atómica.
+- **La IA no toca el repo:** no escribe archivos, no hace commit, no hace push y no ejecuta auto-fix.
 
-- `docs/product-brief.md` — problema, usuario, valor y no-objetivos.
-- `docs/mvp.md` — qué incluye y qué no el primer entregable.
-- `docs/plan.md` — arquitectura, fases y riesgos.
-- `docs/ficha-spec.md` — especificación ejecutable: schema, reglas y contratos.
-- `docs/backlog.md` — épicas e historias priorizadas.
-- `docs/tasks.md` — tareas del primer hito y ciclos TDD.
-- `docs/decisiones.md` — todas las incógnitas cerradas antes de empezar.
-- `docs/notes.md` — notas de trabajo y decisiones fijas.
-- `docs/memory.md` — memoria para futuras sesiones.
-- `docs/adr/` — decisiones arquitectónicas.
-- `docs/agents.md` — qué agente ECC se usa en cada fase.
-- `docs/tdd-evidence.md` — plantilla de evidencia RED/GREEN.
-- `docs/threat-model.md` — amenazas y mitigaciones.
-- `docs/glossary.md` — vocabulario del proyecto.
-- `docs/config-example.md` — configuración de ejemplo.
-- `stories/` — historias de usuario en formato épica/historia.
+Más detalle en [`docs/threat-model.md`](docs/threat-model.md) y los ADR de [`docs/adr/`](docs/adr/).
 
-## Ver el Radar en el navegador (hito 1)
+## Tests y calidad
 
-Con el binario `lupa` compilado:
+Backend:
 
-```powershell
-lupa --repo C:/Users/jonat/Documents/rust/lupa --serve --port 0
+```bash
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test --all-targets
+cargo llvm-cov --all-targets --summary-only --fail-under-lines 80
+cargo audit
 ```
 
-El proceso imprime `listening on 127.0.0.1:<puerto>` con `writeln!` y `flush`; abra esa dirección con el puerto real en el navegador. Solo se acepta un Host local (`localhost` o `127.0.0.1`, con o sin el puerto enlazado real); con `--port 0` se compara con el puerto elegido por el sistema, no con `0`. Otro Host responde 403 sin HTML del Radar. Todas las respuestas llevan las cabeceras fijas `nosniff`, `DENY` y la CSP definida en la historia. La página muestra la ficha Radar con citas `archivo:línea`, sin IA y sin red remota. Cada GET revalida la ficha, así que un cambio del repo se ve en el siguiente GET. Las peticiones lentas se cortan con plazo total de 500 ms y plazo por lectura de 100 ms. El contrato está en `stories/S-021-serve-radar-web.md`.
+Frontend:
 
-## Diseño y presentación
+```bash
+cd frontend
+npm run lint
+npm run typecheck
+npm run test
+npm run build
+npm audit --audit-level=high
+```
 
-La regla inicial era **100% backend/sistemas**, con panel de terminal y sin decisiones de frontend: está en `docs/adr/0005-backend-only-sin-frontend.md`. El usuario decidió después ver el Radar en navegador local y fijó el diseño visual de esa vista; `docs/adr/0006-web-local-radar.md` deja el ADR 0005 superado **solo en la capa de presentación**. El resto del producto sigue igual: Radar sin IA, sin red remota y sin nuevas decisiones de diseño visual más allá de la fijada por el usuario. `docs/AGENTS.md` sigue indicando no invocar skills de diseño frontend hasta que el usuario lo pida.
+## CI/CD
+
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en cada **pull request** hacia `main` y en cada **push** a `main`:
+
+- **Backend (Rust)** en `windows-latest`: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test --all-targets`, cobertura con `cargo llvm-cov` (umbral 80 % de líneas) y `cargo audit`.
+- **Frontend (React/Vite)** en `ubuntu-latest`: `npm ci`, `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build` y `npm audit --audit-level=high`.
+
+Flujo de trabajo: rama corta → PR a `main` → checks en verde → merge. No se hace push directo a `main`.
+
+## Problemas comunes
+
+| Síntoma | Causa probable | Solución |
+|---|---|---|
+| `dirección en uso` al arrancar `--serve` | Puerto 7878 ocupado. | Usa `--port 0` o indica otro puerto. |
+| `servidor de IA local no disponible` | FreeLLMAPI no está escuchando en `127.0.0.1:31415` o la respuesta no es válida. | Arranca FreeLLMAPI local; un acierto de caché no necesita el servidor. |
+| `falta la API key de FreeLLMAPI (LUPA_FREELLMAPI_KEY)` | Se pidió IA sin clave en el entorno. | Exporta `LUPA_FREELLMAPI_KEY` en la sesión; no la escribas en el repo. |
+| `el directorio de datos no puede estar dentro del repo` | `--data-dir` apunta al repo analizado. | Usa una ruta fuera del repo o deja que lupa use `LUPA_DATA_DIR`/el directorio de plataforma. |
+| La web muestra una versión vieja del frontend | La SPA embebida no se reconstruyó. | `cd frontend && npm run build` y recompila el binario Rust. |
+| `configuración inválida: argumento no reconocido` | El subcomando o la bandera no existe para esa orden. | Consulta `lupa help` o `lupa help <subcomando>`. |
+
+## Documentación
+
+- [`docs/tdd-evidence.md`](docs/tdd-evidence.md) — registro RED/GREEN y verificación por historia.
+- [`docs/backlog.md`](docs/backlog.md) — épicas, historias y estado.
+- [`docs/adr/`](docs/adr/) — decisiones de arquitectura.
+- [`frontend/README.md`](frontend/README.md) — convenciones y scripts del frontend.
+- [`VERIFICATION_REPORT.md`](VERIFICATION_REPORT.md) — última verificación local ejecutada.
+
+## Licencia
+
+MIT.
