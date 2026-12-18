@@ -1,11 +1,9 @@
 pub mod api;
-pub mod app;
 pub mod config;
 pub mod escape;
 pub mod html;
 pub mod http;
 pub mod layout;
-pub mod pages;
 pub mod server;
 pub mod status;
 
