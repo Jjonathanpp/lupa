@@ -236,7 +236,9 @@ impl TuiApp {
     fn handle_radar_key(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Char('r') => {
-                let _ = self.load_radar();
+                if let Err(error) = self.load_radar() {
+                    self.error_message = Some(error.to_string());
+                }
             }
             KeyCode::Char('c') => {
                 let _ = self.load_history();
@@ -247,7 +249,9 @@ impl TuiApp {
 
     fn handle_commits_key(&mut self, key: KeyEvent) {
         if key.code == KeyCode::Char('r') {
-            let _ = self.load_commits();
+            if let Err(error) = self.load_commits() {
+                self.error_message = Some(error.to_string());
+            }
         }
     }
 
@@ -419,12 +423,16 @@ impl TuiApp {
     // Action methods
     fn enter_radar(&mut self) {
         self.view = View::Radar;
-        let _ = self.load_radar();
+        if let Err(error) = self.load_radar() {
+            self.error_message = Some(error.to_string());
+        }
     }
 
     fn enter_commits(&mut self) {
         self.view = View::Commits;
-        let _ = self.load_commits();
+        if let Err(error) = self.load_commits() {
+            self.error_message = Some(error.to_string());
+        }
     }
 
     fn enter_compare(&mut self) {
@@ -449,7 +457,9 @@ impl TuiApp {
         self.view = View::Explain;
         self.explanation_preview = None;
         self.explanation_result = None;
-        let _ = self.load_explanation_preview();
+        if let Err(error) = self.load_explanation_preview() {
+            self.error_message = Some(error.to_string());
+        }
     }
 
     fn enter_review(&mut self) {
@@ -616,5 +626,353 @@ impl TuiApp {
             }
             Err(e) => self.error_message = Some(e.to_string()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::checks::{CheckFinding, CheckKind};
+    use ratatui::backend::TestBackend;
+    use ratatui::crossterm::event::KeyEventKind;
+    use ratatui::Terminal;
+    use std::path::Path;
+    use std::process::Command;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+    struct Fixture {
+        root: PathBuf,
+        repo: PathBuf,
+        data: PathBuf,
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn run_git(repo: &Path, args: &[&str]) {
+        let status = Command::new("git")
+            .args(args)
+            .current_dir(repo)
+            .env("GIT_AUTHOR_NAME", "Test")
+            .env("GIT_AUTHOR_EMAIL", "test@example.com")
+            .env("GIT_COMMITTER_NAME", "Test")
+            .env("GIT_COMMITTER_EMAIL", "test@example.com")
+            .status()
+            .expect("git debe estar disponible");
+        assert!(status.success(), "git {args:?} fallo");
+    }
+
+    fn fixture() -> Fixture {
+        let id = NEXT.fetch_add(1, Ordering::SeqCst);
+        let root = std::env::temp_dir().join(format!("lupa-tui-{}-{id}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let repo = root.join("repo");
+        let data = root.join("data");
+        std::fs::create_dir_all(&repo).unwrap();
+        std::fs::create_dir_all(&data).unwrap();
+        run_git(&repo, &["init", "-q"]);
+        std::fs::write(
+            repo.join("Cargo.toml"),
+            "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nlicense = \"MIT\"\n",
+        )
+        .unwrap();
+        std::fs::write(repo.join("README.md"), "# demo\n\ncargo run\n").unwrap();
+        run_git(&repo, &["add", "."]);
+        run_git(&repo, &["commit", "-q", "-m", "init"]);
+        run_git(&repo, &["branch", "base"]);
+        std::fs::create_dir_all(repo.join("src")).unwrap();
+        std::fs::write(
+            repo.join("src/lib.rs"),
+            "pub fn hola() {\n    // TODO: completar\n}\n",
+        )
+        .unwrap();
+        run_git(&repo, &["add", "."]);
+        run_git(&repo, &["commit", "-q", "-m", "feat: saludo"]);
+        Fixture { root, repo, data }
+    }
+
+    fn build_app(fixture: &Fixture) -> TuiApp {
+        let git = GitProvider::new(&fixture.repo).unwrap();
+        let config = WebConfig {
+            repo: fixture.repo.clone(),
+            port: 7878,
+            data_dir: fixture.data.clone(),
+        };
+        TuiApp::new(fixture.repo.clone(), fixture.data.clone(), config, git)
+    }
+
+    fn key(code: KeyCode) -> KeyEvent {
+        KeyEvent::new(code, KeyModifiers::NONE)
+    }
+
+    fn press(app: &mut TuiApp, c: char) {
+        app.handle_key(key(KeyCode::Char(c)));
+    }
+
+    fn type_ref(app: &mut TuiApp, text: &str) {
+        for c in text.chars() {
+            press(app, c);
+        }
+        app.handle_key(key(KeyCode::Enter));
+    }
+
+    fn render(app: &TuiApp) -> String {
+        let backend = TestBackend::new(110, 45);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal
+            .draw(|frame| crate::tui::ui::draw(frame, app))
+            .unwrap();
+        terminal
+            .backend()
+            .buffer()
+            .content
+            .iter()
+            .map(|cell| cell.symbol())
+            .collect()
+    }
+
+    #[test]
+    fn menu_visits_every_view_and_renders_it() {
+        let fixture = fixture();
+        let mut app = build_app(&fixture);
+        app.load_initial_data().unwrap();
+        assert!(app.radar_card.is_some());
+        assert!(render(&app).contains("lupa"));
+
+        let steps = [
+            ('1', View::Radar),
+            ('2', View::Commits),
+            ('3', View::Compare),
+            ('4', View::Diff),
+            ('5', View::Checks),
+            ('6', View::Explain),
+            ('7', View::Review),
+            ('8', View::Export),
+            ('9', View::History),
+            ('h', View::Help),
+            ('s', View::Settings),
+        ];
+        for (ch, view) in steps {
+            assert_eq!(app.view, View::MainMenu);
+            press(&mut app, ch);
+            assert_eq!(app.view, view, "tecla {ch}");
+            let screen = render(&app);
+            assert!(screen.contains("lupa"), "sin cabecera en {ch}");
+            press(&mut app, 'q');
+            assert_eq!(app.view, View::MainMenu, "q no vuelve al menu desde {ch}");
+        }
+        assert!(!app.should_quit);
+
+        app.status_message = Some("Listo".to_string());
+        assert!(render(&app).contains("Listo"));
+        app.status_message = None;
+        app.error_message = Some("Fallo controlado".to_string());
+        assert!(render(&app).contains("Fallo"));
+        app.error_message = None;
+
+        press(&mut app, 'q');
+        assert!(app.should_quit);
+
+        let mut other = build_app(&fixture);
+        let mut release = key(KeyCode::Char('q'));
+        release.kind = KeyEventKind::Release;
+        other.handle_key(release);
+        assert!(!other.should_quit);
+        other.handle_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+        assert!(other.should_quit);
+    }
+
+    #[test]
+    fn compare_diff_checks_export_and_history_work_from_keyboard() {
+        let fixture = fixture();
+        let mut app = build_app(&fixture);
+        app.load_initial_data().unwrap();
+
+        press(&mut app, '3');
+        press(&mut app, 'f');
+        assert_eq!(app.input_mode, InputMode::EditingFrom);
+        type_ref(&mut app, "base");
+        type_ref(&mut app, "HEAD");
+        assert_eq!(app.input_mode, InputMode::Normal);
+        assert!(!app.compare_files.is_empty(), "{:?}", app.error_message);
+        assert!(app
+            .status_message
+            .as_deref()
+            .unwrap_or_default()
+            .contains("Comparación"));
+        render(&app);
+        press(&mut app, 'q');
+
+        press(&mut app, '4');
+        press(&mut app, 'f');
+        type_ref(&mut app, "base");
+        type_ref(&mut app, "HEAD");
+        assert!(app.diff_output.contains("src/lib.rs"));
+        render(&app);
+        press(&mut app, 'q');
+
+        press(&mut app, '5');
+        press(&mut app, 'f');
+        type_ref(&mut app, "base");
+        type_ref(&mut app, "HEAD");
+        assert!(!app.checks_findings.is_empty());
+        assert!(app
+            .checks_findings
+            .iter()
+            .any(|finding| finding.kind == CheckKind::Todo));
+        render(&app);
+        press(&mut app, 'q');
+
+        press(&mut app, '8');
+        press(&mut app, 'f');
+        type_ref(&mut app, "base");
+        type_ref(&mut app, "HEAD");
+        assert!(app.export_markdown.contains("## Resumen"));
+        assert!(app
+            .history_entries
+            .iter()
+            .any(|entry| entry.action == "export"));
+        render(&app);
+        press(&mut app, 'q');
+
+        press(&mut app, '9');
+        assert!(!app.history_entries.is_empty());
+        press(&mut app, 'r');
+        render(&app);
+        press(&mut app, 'q');
+
+        press(&mut app, '2');
+        assert_eq!(app.commits.len(), 2);
+        press(&mut app, 'r');
+        assert_eq!(app.commits.len(), 2);
+        render(&app);
+        press(&mut app, 'q');
+
+        press(&mut app, '1');
+        press(&mut app, 'r');
+        press(&mut app, 'c');
+        assert!(app.radar_card.is_some());
+        render(&app);
+        press(&mut app, 'q');
+    }
+
+    #[test]
+    fn edit_mode_handles_backspace_escape_and_shortcut_keys() {
+        let fixture = fixture();
+        let mut app = build_app(&fixture);
+        app.load_initial_data().unwrap();
+
+        press(&mut app, '3');
+        press(&mut app, 'f');
+        press(&mut app, 'a');
+        press(&mut app, 'b');
+        app.handle_key(key(KeyCode::Backspace));
+        assert_eq!(app.from_ref, "a");
+        app.handle_key(key(KeyCode::Esc));
+        assert_eq!(app.input_mode, InputMode::Normal);
+
+        press(&mut app, 't');
+        assert_eq!(app.input_mode, InputMode::EditingTo);
+        press(&mut app, 'x');
+        app.handle_key(key(KeyCode::Backspace));
+        assert!(app.to_ref.is_empty());
+        press(&mut app, 'y');
+        assert_eq!(app.to_ref, "y");
+        app.handle_key(key(KeyCode::Esc));
+        assert_eq!(app.input_mode, InputMode::Normal);
+        app.from_ref.clear();
+        app.to_ref.clear();
+
+        for ch in ['4', '5', '7', '8'] {
+            press(&mut app, ch);
+            app.handle_key(key(KeyCode::Enter));
+            assert_eq!(app.input_mode, InputMode::Normal);
+            press(&mut app, ch);
+            press(&mut app, 'f');
+            press(&mut app, 't');
+            app.handle_key(key(KeyCode::Esc));
+            assert_eq!(app.input_mode, InputMode::Normal);
+        }
+    }
+
+    #[test]
+    fn explain_preview_cancel_and_consent_denied_do_not_call_the_model() {
+        let fixture = fixture();
+        let mut app = build_app(&fixture);
+        app.load_initial_data().unwrap();
+
+        press(&mut app, '6');
+        let preview = app.explanation_preview.clone().expect("vista previa");
+        assert_eq!(preview.token.len(), 64);
+        assert!(preview.dossier.contains("Cargo.toml"));
+        assert!(render(&app).contains("Vista previa"));
+
+        press(&mut app, 'y');
+        assert_eq!(app.input_mode, InputMode::ConfirmingConsent);
+        let screen = render(&app);
+        assert!(screen.contains("lupa"));
+        press(&mut app, 'n');
+        assert_eq!(app.input_mode, InputMode::Normal);
+        assert_eq!(
+            app.status_message.as_deref(),
+            Some("Consentimiento denegado")
+        );
+        assert!(app.explanation_result.is_none());
+
+        press(&mut app, 'p');
+        assert!(app.explanation_preview.is_some());
+        press(&mut app, 'n');
+        assert!(app.explanation_preview.is_none());
+        assert_eq!(app.status_message.as_deref(), Some("Cancelado"));
+
+        press(&mut app, 'q');
+    }
+
+    #[test]
+    fn failed_compare_sets_error_and_review_panel_renders_findings() {
+        let fixture = fixture();
+        let mut app = build_app(&fixture);
+        app.load_initial_data().unwrap();
+
+        press(&mut app, '3');
+        press(&mut app, 'f');
+        type_ref(&mut app, "no-existe");
+        type_ref(&mut app, "HEAD");
+        assert!(app.error_message.is_some());
+        assert!(render(&app).contains("Error"));
+        app.error_message = None;
+        press(&mut app, 'q');
+
+        press(&mut app, '7');
+        press(&mut app, 'f');
+        type_ref(&mut app, "no-existe");
+        type_ref(&mut app, "HEAD");
+        assert!(app.error_message.is_some());
+        app.error_message = None;
+
+        app.review_findings = vec![CheckFinding {
+            kind: CheckKind::Todo,
+            path: "src/lib.rs".to_string(),
+            line: Some(2),
+            message: "TODO pendiente".to_string(),
+        }];
+        app.review_ai = Some("Revisar el TODO antes de fusionar".to_string());
+        let screen = render(&app);
+        assert!(screen.contains("TODO pendiente"));
+        press(&mut app, 'q');
+
+        let blocked = fixture.root.join("blocked-data");
+        std::fs::write(&blocked, "no es un directorio").unwrap();
+        let mut broken_app = build_app(&fixture);
+        broken_app.data_dir = blocked.clone();
+        broken_app.config.data_dir = blocked;
+        press(&mut broken_app, '6');
+        assert!(broken_app.error_message.is_some());
+        assert!(render(&broken_app).contains("Error"));
     }
 }

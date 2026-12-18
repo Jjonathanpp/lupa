@@ -1,19 +1,49 @@
+#[path = "../support/mod.rs"]
+mod support;
+
 use lupa::domain::{RadarCard, RiskKind};
 use lupa::git::GitProvider;
 use lupa::radar::build_card;
 use std::path::Path;
+use support::{commit_all, git, init_git, TempRepo};
 
-const DEMO: &str = "C:/Users/jonat/Documents/rust/lupa-demo";
+fn demo_repo() -> TempRepo {
+    let repo = TempRepo::new();
+    repo.write(
+        "Cargo.toml",
+        "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\nlicense = \"MIT\"\n",
+    );
+    repo.write("Cargo.lock", "lockfile placeholder\n");
+    repo.write("LICENSE", "MIT License\n");
+    repo.write(
+        "README.md",
+        "# demo\nDemo para probar Radar.\n\n## Arrancar\n```bash\ncargo run\ncargo test\n```\n\n## Pendiente\nTODO: limpiar este ejemplo.\n",
+    );
+    repo.write(
+        ".github/workflows/ci.yml",
+        "name: ci\non: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: cargo test\n",
+    );
+    repo.write("src/main.rs", "fn main() {}\n");
+    std::fs::create_dir_all(repo.path.join("tests")).unwrap();
 
-fn card() -> RadarCard {
-    let repo = Path::new(DEMO);
-    let git = GitProvider::new(repo).expect("demo debe ser un repo git");
-    build_card(repo, &git).expect("debe construir la ficha")
+    init_git(&repo.path);
+    commit_all(&repo.path, "init demo");
+    git(&repo.path, &["branch", "-M", "main"]);
+    git(&repo.path, &["checkout", "-q", "-b", "feature"]);
+    repo.write("src/main.rs", "fn main() {}\n// cambio\n");
+    commit_all(&repo.path, "add change");
+    repo
+}
+
+fn card_for(repo: &TempRepo) -> RadarCard {
+    let git = GitProvider::new(Path::new(&repo.path)).expect("demo debe ser un repo git");
+    build_card(&repo.path, &git).expect("debe construir la ficha")
 }
 
 #[test]
 fn radar_card_detects_rust_manifest_license_entrypoint_and_start_commands() {
-    let card = card();
+    let repo = demo_repo();
+    let card = card_for(&repo);
     let facts = &card.facts;
 
     let rust = facts
@@ -61,7 +91,8 @@ fn radar_card_detects_rust_manifest_license_entrypoint_and_start_commands() {
 
 #[test]
 fn radar_card_includes_git_facts() {
-    let git = &card().facts.git;
+    let repo = demo_repo();
+    let git = &card_for(&repo).facts.git;
     assert_eq!(git.branch, "feature");
     assert_eq!(git.head.len(), 7);
     assert_eq!(git.head_full.len(), 40);
@@ -74,7 +105,8 @@ fn radar_card_includes_git_facts() {
 
 #[test]
 fn radar_card_detects_tests_ci_and_simple_risks() {
-    let facts = card().facts;
+    let repo = demo_repo();
+    let facts = card_for(&repo).facts;
 
     assert!(facts.tests_detected.iter().any(|claim| {
         claim.text == "tests"

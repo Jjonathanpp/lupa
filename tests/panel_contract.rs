@@ -4,7 +4,7 @@ use lupa::panel::{
 use std::cell::RefCell;
 use std::io::{self, Write};
 
-const REPO: &str = "C:/Users/jonat/Documents/rust/lupa-demo";
+const REPO: &str = "demo";
 
 fn stdout_for(key: char) -> (String, KeyResult) {
     let mut stdout = Vec::new();
@@ -18,10 +18,7 @@ fn startup_panel_shows_radar_and_unavailable_menu_message() {
     let panel = render_startup_panel(REPO);
     let lines: Vec<&str> = panel.lines().collect();
 
-    assert_eq!(
-        lines.first().copied(),
-        Some("RADAR — C:/Users/jonat/Documents/rust/lupa-demo")
-    );
+    assert_eq!(lines.first().copied(), Some("RADAR — demo"));
 
     let menu = lines
         .iter()
