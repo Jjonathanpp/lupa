@@ -1,4 +1,4 @@
-import { EvidenceRef } from '../types/api';
+import { EvidenceRef } from '@/shared/types/api';
 
 interface CitationProps {
   references: EvidenceRef[];

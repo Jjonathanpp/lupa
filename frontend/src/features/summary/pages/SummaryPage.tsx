@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { SummaryResponse } from '../types/api';
-import { api } from '../api/client';
-import { Nav } from '../components/Nav';
-import { Button, LinkButton } from '../components/Button';
-import { Notice } from '../components/Notice';
+import { SummaryResponse } from '@/shared/types/api';
+import { api } from '@/shared/api/client';
+import { Nav } from '@/app/Nav';
+import { Button, LinkButton } from '@/shared/components/Button';
+import { Notice } from '@/shared/components/Notice';
 
 function initialParams(): URLSearchParams {
   return new URLSearchParams(window.location.search);

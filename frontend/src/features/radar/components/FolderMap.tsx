@@ -1,4 +1,4 @@
-import { FolderNode } from '../types/api';
+import { FolderNode } from '@/shared/types/api';
 
 interface FolderMapProps {
   nodes: FolderNode[];

@@ -1,4 +1,4 @@
-import { Claim } from '../types/api';
+import { Claim } from '@/shared/types/api';
 import { Citation } from './Citation';
 
 interface ClaimItemProps {

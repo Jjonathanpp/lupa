@@ -22,20 +22,20 @@ async function fetchJson<T>(endpoint: string, options?: RequestInit): Promise<T>
 }
 
 export const api = {
-  radar: () => fetchJson<import('../types/api').RadarCard>('/radar'),
+  radar: () => fetchJson<import('@/shared/types/api').RadarCard>('/radar'),
 
-  history: () => fetchJson<import('../types/api').HistoryResponse>('/history'),
+  history: () => fetchJson<import('@/shared/types/api').HistoryResponse>('/history'),
 
   summary: (from: string, to: string) =>
-    fetchJson<import('../types/api').SummaryResponse>('/summary', {
+    fetchJson<import('@/shared/types/api').SummaryResponse>('/summary', {
       method: 'POST',
       body: JSON.stringify({ from, to }),
     }),
 
-  explainPreview: () => fetchJson<import('../types/api').ExplainPreviewResponse>('/explain'),
+  explainPreview: () => fetchJson<import('@/shared/types/api').ExplainPreviewResponse>('/explain'),
 
-  explainSubmit: (data: import('../types/api').ExplainSubmitRequest) =>
-    fetchJson<import('../types/api').ExplainSubmitResponse>('/explain', {
+  explainSubmit: (data: import('@/shared/types/api').ExplainSubmitRequest) =>
+    fetchJson<import('@/shared/types/api').ExplainSubmitResponse>('/explain', {
       method: 'POST',
       body: JSON.stringify(data),
     }),

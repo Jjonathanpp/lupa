@@ -1,6 +1,6 @@
 import { ButtonHTMLAttributes, AnchorHTMLAttributes, forwardRef } from 'react';
 import type { MouseEvent } from 'react';
-import { isPlainLeftClick, navigate } from '../router';
+import { isPlainLeftClick, navigate } from '@/app/router';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary';

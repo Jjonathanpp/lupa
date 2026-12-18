@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { LedgerEntry, HistoryResponse } from '../types/api';
-import { api } from '../api/client';
-import { Nav } from '../components/Nav';
-import { Stat } from '../components/Stat';
-import { LinkButton } from '../components/Button';
+import { LedgerEntry, HistoryResponse } from '@/shared/types/api';
+import { api } from '@/shared/api/client';
+import { Nav } from '@/app/Nav';
+import { Stat } from '@/shared/components/Stat';
+import { LinkButton } from '@/shared/components/Button';
 
 function shortHash(hash: string): string {
   return hash.slice(0, 12);

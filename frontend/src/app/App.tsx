@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
-import { RadarPage } from './pages/Radar';
-import { HistoryPage } from './pages/History';
-import { SummaryPage } from './pages/Summary';
-import { ExplainPage } from './pages/Explain';
+import { RadarPage } from '@/features/radar/pages/RadarPage';
+import { HistoryPage } from '@/features/history/pages/HistoryPage';
+import { SummaryPage } from '@/features/summary/pages/SummaryPage';
+import { ExplainPage } from '@/features/explain/pages/ExplainPage';
 import { navigate, usePathname } from './router';
-import './styles/global.css';
+import '@/shared/styles/global.css';
 
 const ROUTES = new Set(['/', '/historial', '/resumen', '/explicar']);
 

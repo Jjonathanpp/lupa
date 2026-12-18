@@ -1,6 +1,6 @@
-import { RiskFacts, riskKindLabel, riskKindOrder } from '../types/api';
+import { RiskFacts, riskKindLabel, riskKindOrder } from '@/shared/types/api';
 import { Citation } from './Citation';
-import { Badge } from './Badge';
+import { Badge } from '@/shared/components/Badge';
 
 const VISIBLE_RISKS = 8;
 

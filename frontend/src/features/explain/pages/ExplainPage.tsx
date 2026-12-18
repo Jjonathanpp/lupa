@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ExplainPreviewResponse, ExplainSubmitRequest } from '../types/api';
-import { api } from '../api/client';
-import { Nav } from '../components/Nav';
-import { Button, LinkButton } from '../components/Button';
-import { Notice } from '../components/Notice';
+import { ExplainPreviewResponse, ExplainSubmitRequest } from '@/shared/types/api';
+import { api } from '@/shared/api/client';
+import { Nav } from '@/app/Nav';
+import { Button, LinkButton } from '@/shared/components/Button';
+import { Notice } from '@/shared/components/Notice';
 
 type ExplainStage = 'preview' | 'loading' | 'result' | 'error';
 
@@ -66,7 +66,7 @@ export function ExplainPage() {
     api.explainPreview().then(setPreview).catch((err) => setError(err.message));
   };
 
-  if (!preview && stage === 'preview') {
+  if (!preview && !error && stage === 'preview') {
     return (
       <>
         <Nav />
@@ -85,6 +85,10 @@ export function ExplainPage() {
         <Nav />
         <main data-page="explicar">
           <div className="notice danger">Error: {error}</div>
+          <div className="actions">
+            <Button onClick={handleRetry} variant="secondary">Reintentar</Button>
+            <LinkButton href="/" variant="secondary">Volver al Radar</LinkButton>
+          </div>
         </main>
       </>
     );

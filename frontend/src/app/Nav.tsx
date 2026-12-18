@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { isPlainLeftClick, navigate, usePathname } from '../router';
+import { isPlainLeftClick, navigate, usePathname } from './router';
 
 const NAV_ITEMS = [
   { path: '/', label: 'Radar', key: 'radar' },

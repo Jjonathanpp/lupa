@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { RadarCard } from '../types/api';
-import { api } from '../api/client';
-import { Nav } from '../components/Nav';
-import { Stat } from '../components/Stat';
-import { ClaimsList } from '../components/ClaimsList';
-import { RiskGroup } from '../components/RiskGroup';
-import { FolderMap } from '../components/FolderMap';
-import { Citation } from '../components/Citation';
+import { RadarCard } from '@/shared/types/api';
+import { api } from '@/shared/api/client';
+import { Nav } from '@/app/Nav';
+import { Stat } from '@/shared/components/Stat';
+import { ClaimsList } from '@/features/radar/components/ClaimsList';
+import { RiskGroup } from '@/features/radar/components/RiskGroup';
+import { FolderMap } from '@/features/radar/components/FolderMap';
+import { Citation } from '@/features/radar/components/Citation';
 
 export function RadarPage() {
   const [card, setCard] = useState<RadarCard | null>(null);
