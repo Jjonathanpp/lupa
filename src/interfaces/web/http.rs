@@ -440,11 +440,9 @@ pub fn request_error_response(error: RequestError) -> Response {
         RequestError::PayloadTooLarge => {
             Response::text(413, "Payload Too Large", "payload too large\n")
         }
-        RequestError::UnsupportedMediaType => Response::text(
-            415,
-            "Unsupported Media Type",
-            "unsupported media type\n",
-        ),
+        RequestError::UnsupportedMediaType => {
+            Response::text(415, "Unsupported Media Type", "unsupported media type\n")
+        }
         RequestError::Forbidden => Response::text(403, "Forbidden", "forbidden\n"),
     }
 }

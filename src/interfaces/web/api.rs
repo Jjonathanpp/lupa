@@ -265,11 +265,9 @@ pub fn api_respond(request: &Request, config: &WebConfig, git: &GitProvider) -> 
         ("GET", "/api/explain") => api_explain_preview_response(config, git),
         ("POST", "/api/explain") => api_explain_submit_response(request, config, git),
         ("GET", "/api/health") => Response::json(200, &serde_json::json!({ "status": "ok" })),
-        (_, path) if allow_header_for(path).is_some() => api_error(
-            405,
-            "Método no permitido",
-            allow_header_for(path),
-        ),
+        (_, path) if allow_header_for(path).is_some() => {
+            api_error(405, "Método no permitido", allow_header_for(path))
+        }
         _ => api_error(404, "API endpoint not found", None),
     }
 }

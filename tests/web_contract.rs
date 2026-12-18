@@ -511,7 +511,10 @@ fn static_assets_are_embedded_and_served_from_another_cwd() {
         .expect("script src");
     let asset = get(server.port, href);
     assert!(asset.starts_with("HTTP/1.1 200 OK\r\n"), "{asset}");
-    assert!(asset.contains("Content-Type: application/javascript; charset=utf-8\r\n"), "{asset}");
+    assert!(
+        asset.contains("Content-Type: application/javascript; charset=utf-8\r\n"),
+        "{asset}"
+    );
     assert!(!asset.contains("; charset=utf-8; charset=utf-8"), "{asset}");
     let spa_route = get(server.port, "/resumen");
     assert!(spa_route.starts_with("HTTP/1.1 200 OK\r\n"), "{spa_route}");

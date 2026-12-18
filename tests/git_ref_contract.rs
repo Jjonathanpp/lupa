@@ -50,4 +50,3 @@ fn missing_ref_error_suggests_how_to_locate_it_without_echoing_value() {
     assert!(to.contains("--to"), "{to}");
     assert!(!to.contains("tampoco-existe"), "no debe ecoar la ref: {to}");
 }
-

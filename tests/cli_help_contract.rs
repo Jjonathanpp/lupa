@@ -33,9 +33,16 @@ fn cli_help_lists_commands_and_flags() {
             "--data-dir",
             "--repo",
         ] {
-            assert!(stdout.contains(needle), "falta {needle:?} en --help:\n{stdout}");
+            assert!(
+                stdout.contains(needle),
+                "falta {needle:?} en --help:\n{stdout}"
+            );
         }
-        assert!(out.stderr.is_empty(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.stderr.is_empty(),
+            "stderr: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
     }
 }
 

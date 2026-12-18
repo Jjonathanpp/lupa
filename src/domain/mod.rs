@@ -1,3 +1,5 @@
+pub mod errors;
+
 mod card;
 mod claim;
 mod commit;

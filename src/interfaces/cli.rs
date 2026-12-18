@@ -124,60 +124,60 @@ Opciones:
 ";
 
 fn subcommand_help(name: &str, port: u16) -> String {
-    let (summary, usage, extra) = match name {
+    let (summary, usage, extra): (&str, &str, &str) = match name {
         "radar" => (
             "Imprime la ficha del radar en texto usando la caché local.",
-            format!("lupa radar --repo RUTA [--data-dir RUTA]"),
+            "lupa radar --repo RUTA [--data-dir RUTA]",
             "--repo RUTA        Repositorio a analizar\n  --data-dir RUTA    Directorio de caché y ledger",
         ),
         "doctor" => (
             "Revisa git, FreeLLMAPI y el directorio de datos.",
-            format!("lupa doctor --repo RUTA"),
+            "lupa doctor --repo RUTA",
             "--repo RUTA        Repositorio a analizar",
         ),
         "commits" => (
             "Lista los commits recientes del repositorio.",
-            format!("lupa commits --repo RUTA"),
+            "lupa commits --repo RUTA",
             "--repo RUTA        Repositorio a analizar",
         ),
         "compare" => (
             "Lista los archivos cambiados entre dos referencias.",
-            format!("lupa compare --repo RUTA --from REF --to REF"),
+            "lupa compare --repo RUTA --from REF --to REF",
             "--repo RUTA        Repositorio a analizar\n  --from REF         Referencia inicial (rama, SHA o HEAD~N)\n  --to REF           Referencia final (rama, SHA o HEAD~N)",
         ),
         "diff" => (
             "Muestra el diff unificado entre dos referencias.",
-            format!("lupa diff --repo RUTA --from REF --to REF"),
+            "lupa diff --repo RUTA --from REF --to REF",
             "--repo RUTA        Repositorio a analizar\n  --from REF         Referencia inicial (rama, SHA o HEAD~N)\n  --to REF           Referencia final (rama, SHA o HEAD~N)",
         ),
         "checks" => (
             "Ejecuta los checks deterministas sobre el diff.",
-            format!("lupa checks --repo RUTA --from REF --to REF"),
+            "lupa checks --repo RUTA --from REF --to REF",
             "--repo RUTA        Repositorio a analizar\n  --from REF         Referencia inicial (rama, SHA o HEAD~N)\n  --to REF           Referencia final (rama, SHA o HEAD~N)",
         ),
         "review" => (
             "Combina los checks deterministas con una revisión IA opcional.\n  Sin --yes no se envía nada; --yes autoriza el envío del dossier redactado.",
-            format!("lupa review --repo RUTA --from REF --to REF [--yes]"),
+            "lupa review --repo RUTA --from REF --to REF [--yes]",
             "--repo RUTA        Repositorio a analizar\n  --from REF         Referencia inicial (rama, SHA o HEAD~N)\n  --to REF           Referencia final (rama, SHA o HEAD~N)\n  --yes              Consentimiento explícito para la revisión IA",
         ),
         "export" => (
             "Genera un resumen Markdown determinista para una PR y registra la exportación.",
-            format!("lupa export --repo RUTA --from REF --to REF [--data-dir RUTA]"),
+            "lupa export --repo RUTA --from REF --to REF [--data-dir RUTA]",
             "--repo RUTA        Repositorio a analizar\n  --from REF         Referencia inicial (rama, SHA o HEAD~N)\n  --to REF           Referencia final (rama, SHA o HEAD~N)\n  --data-dir RUTA    Directorio de caché y ledger",
         ),
         "history" => (
             "Lista la actividad local registrada, más reciente primero.",
-            format!("lupa history --repo RUTA [--data-dir RUTA]"),
+            "lupa history --repo RUTA [--data-dir RUTA]",
             "--repo RUTA        Repositorio usado para resolver el directorio de datos\n  --data-dir RUTA    Directorio de caché y ledger",
         ),
         "tui" => (
             "Abre la interfaz de terminal.",
-            format!("lupa tui --repo RUTA [--data-dir RUTA]"),
+            "lupa tui --repo RUTA [--data-dir RUTA]",
             "--repo RUTA        Repositorio a analizar\n  --data-dir RUTA    Directorio de caché y ledger",
         ),
         _ => (
             "Comando desconocido.",
-            format!("lupa help [SUBCMD]"),
+            "lupa help [SUBCMD]",
             "-h, --help         Muestra la ayuda\n  -V, --version      Muestra la versión",
         ),
     };

@@ -6,26 +6,32 @@ use std::path::{Path, PathBuf};
 /// directorio de trabajo al servir la SPA compilada.
 fn main() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
-    let static_dir = manifest_dir.join("src").join("web").join("static");
-    println!("cargo:rerun-if-changed=src/web/static");
-    println!("cargo:rerun-if-changed=src/web/static/assets");
-    println!("cargo:rerun-if-changed=src/web/static/index.html");
+    let static_dir = manifest_dir
+        .join("src")
+        .join("interfaces")
+        .join("web")
+        .join("static");
+    println!("cargo:rerun-if-changed=src/interfaces/web/static");
+    println!("cargo:rerun-if-changed=src/interfaces/web/static/assets");
+    println!("cargo:rerun-if-changed=src/interfaces/web/static/index.html");
 
     let mut files = Vec::new();
     collect_files(&static_dir, &static_dir, &mut files);
     files.sort();
     if files.is_empty() {
-        panic!("no hay activos en src/web/static; ejecuta npm --prefix frontend run build");
+        panic!(
+            "no hay activos en src/interfaces/web/static; ejecuta npm --prefix frontend run build"
+        );
     }
     for file in &files {
-        println!("cargo:rerun-if-changed=src/web/static/{file}");
+        println!("cargo:rerun-if-changed=src/interfaces/web/static/{file}");
     }
 
     let mut generated = String::from("pub static STATIC_FILES: &[(&str, &[u8])] = &[\n");
     for entry in &files {
         let rel = entry.replace('\\', "/");
         generated.push_str(&format!(
-            "    ({:?}, include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/src/web/static/{}\"))),\n",
+            "    ({:?}, include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/src/interfaces/web/static/{}\"))),\n",
             rel, rel
         ));
     }

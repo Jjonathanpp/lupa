@@ -103,9 +103,11 @@ fn unknown_keys_are_ignored() {
 
 #[test]
 fn panel_module_does_not_depend_on_ratatui() {
-    let panel_source =
-        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/panel.rs"))
-            .expect("src/panel.rs debe existir");
+    let panel_source = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/interfaces/panel.rs"
+    ))
+    .expect("src/panel.rs debe existir");
 
     assert!(
         !panel_source.contains("ratatui"),
