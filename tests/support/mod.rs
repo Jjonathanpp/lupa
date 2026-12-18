@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 mod snapshot;
+pub mod web;
 
 #[allow(unused_imports)]
 pub use snapshot::snapshot_files;

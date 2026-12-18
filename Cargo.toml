@@ -13,6 +13,8 @@ thiserror = "2"
 sha2 = "0.10"
 time = { version = "0.3", features = ["formatting"] }
 regex = "1"
+ratatui = { version = "0.28", features = ["crossterm"] }
+crossterm = "0.28"
 
 [[test]]
 name = "radar_deterministic"

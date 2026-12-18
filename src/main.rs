@@ -3,17 +3,21 @@ use lupa::errors::LupaError;
 use lupa::explain_cli::run_explain_local;
 use lupa::explanation::{Consent, CONSENT_REQUIRED};
 use lupa::git::GitProvider;
+use lupa::ledger;
 use lupa::llm;
 use lupa::panel::{run_panel, PanelActions};
+use lupa::redaction::redact;
 use lupa::review::{
     build_dossier, review_diff, AiReview, AI_SKIPPED, AI_UNAVAILABLE, MAX_DOSSIER_CHARS,
 };
+use lupa::summary;
+use lupa::tui::run_tui;
 use lupa::web::cli::{parse_args, Command};
 use lupa::web::config::{platform_data_dir, resolve_data_dir, WebConfig};
 use lupa::web::server::serve;
 use std::env;
 use std::io::{self, IsTerminal, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 fn fail(error: &LupaError) -> ExitCode {
@@ -47,19 +51,25 @@ fn run_cli_explain(repo: PathBuf, explicit: Option<PathBuf>, approved: bool) -> 
     }
 }
 
+/// Resuelve el directorio de datos con la misma prioridad que la web:
+/// override explícito, LUPA_DATA_DIR y directorio de plataforma.
+fn resolve_cli_data_dir(repo: &Path, override_dir: Option<PathBuf>) -> Result<PathBuf, LupaError> {
+    let env_dir = env::var_os("LUPA_DATA_DIR").map(PathBuf::from);
+    let platform = platform_data_dir();
+    resolve_data_dir(
+        repo,
+        override_dir.as_deref(),
+        env_dir.as_deref(),
+        platform.as_deref(),
+    )
+}
+
 fn run_web(repo: PathBuf, port: u16, override_dir: Option<PathBuf>) -> ExitCode {
     let git = match GitProvider::new(&repo) {
         Ok(git) => git,
         Err(error) => return fail(&error),
     };
-    let env_dir = env::var_os("LUPA_DATA_DIR").map(PathBuf::from);
-    let platform = platform_data_dir();
-    let data_dir = match resolve_data_dir(
-        &repo,
-        override_dir.as_deref(),
-        env_dir.as_deref(),
-        platform.as_deref(),
-    ) {
+    let data_dir = match resolve_cli_data_dir(&repo, override_dir) {
         Ok(path) => path,
         Err(error) => return fail(&error),
     };
@@ -81,14 +91,7 @@ fn run_radar(repo: PathBuf, override_dir: Option<PathBuf>) -> ExitCode {
         Ok(git) => git,
         Err(error) => return fail(&error),
     };
-    let env_dir = env::var_os("LUPA_DATA_DIR").map(PathBuf::from);
-    let platform = platform_data_dir();
-    let data_dir = match resolve_data_dir(
-        &repo,
-        override_dir.as_deref(),
-        env_dir.as_deref(),
-        platform.as_deref(),
-    ) {
+    let data_dir = match resolve_cli_data_dir(&repo, override_dir) {
         Ok(path) => path,
         Err(error) => return fail(&error),
     };
@@ -241,6 +244,56 @@ fn run_diff(repo: PathBuf, from: &str, to: &str) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn run_export(repo: PathBuf, from: &str, to: &str, override_dir: Option<PathBuf>) -> ExitCode {
+    let git = match GitProvider::new(&repo) {
+        Ok(git) => git,
+        Err(error) => return fail(&error),
+    };
+    let data_dir = match resolve_cli_data_dir(&repo, override_dir) {
+        Ok(path) => path,
+        Err(error) => return fail(&error),
+    };
+    let built = match summary::build(&repo, &git, from, to) {
+        Ok(built) => built,
+        Err(error) => return fail(&error),
+    };
+    let detail = redact(&summary::ledger_detail(from, to, &built));
+    if let Err(error) = ledger::append(&data_dir, "export", &detail) {
+        return fail(&error);
+    }
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    if write!(out, "{}", built.markdown).is_err() {
+        return ExitCode::from(1);
+    }
+    ExitCode::SUCCESS
+}
+
+fn run_history(repo: PathBuf, override_dir: Option<PathBuf>) -> ExitCode {
+    let data_dir = match resolve_cli_data_dir(&repo, override_dir) {
+        Ok(path) => path,
+        Err(error) => return fail(&error),
+    };
+    let entries = match ledger::read(&data_dir) {
+        Ok(entries) => entries,
+        Err(error) => return fail(&error),
+    };
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    if entries.is_empty() {
+        if writeln!(out, "sin actividad todavía").is_err() {
+            return ExitCode::from(1);
+        }
+        return ExitCode::SUCCESS;
+    }
+    for entry in entries.iter().rev() {
+        if writeln!(out, "[{}] {}", entry.action, entry.detail).is_err() {
+            return ExitCode::from(1);
+        }
+    }
+    ExitCode::SUCCESS
+}
+
 fn main() -> ExitCode {
     let args = match parse_args() {
         Ok(args) => args,
@@ -254,6 +307,11 @@ fn main() -> ExitCode {
         Some(Command::Diff { from, to }) => return run_diff(args.repo, &from, &to),
         Some(Command::Checks { from, to }) => return run_checks(args.repo, &from, &to),
         Some(Command::Review { from, to }) => return run_review(args.repo, &from, &to, args.yes),
+        Some(Command::Export { from, to }) => {
+            return run_export(args.repo, &from, &to, args.data_dir)
+        }
+        Some(Command::History) => return run_history(args.repo, args.data_dir),
+        Some(Command::Tui) => return run_tui(args.repo, args.data_dir),
         None => {}
     }
     if args.explain {

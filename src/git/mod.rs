@@ -209,33 +209,52 @@ impl GitProvider {
     /// Formato fijo con separador de registro para evitar ambigüedad.
     pub fn list_commits(&self) -> Result<Vec<CommitInfo>> {
         // %H hash, %h short, %an name, %ae email, %aI iso date, %s subject; %x1e record sep
-        let format = "%H%x1f%h%x1f%an%x1f%ae%x1f%aI%x1f%s%x1e";
-        let arg = format!("--format={format}");
+        let arg = commit_format_arg();
         let out = self.run_bytes(&["log", "--date=iso-strict", &arg])?;
-        let text = String::from_utf8(out)?;
-        let mut commits = Vec::new();
-        for record in text.split('\x1e') {
-            let record = record.trim_matches(|c| c == '\n' || c == '\r');
-            if record.is_empty() {
-                continue;
-            }
-            let parts: Vec<&str> = record.splitn(6, '\x1f').collect();
-            if parts.len() != 6 {
-                return Err(LupaError::GitFailed(
-                    "formato de commit inesperado".to_string(),
-                ));
-            }
-            commits.push(CommitInfo {
-                hash: parts[0].to_string(),
-                short_hash: parts[1].to_string(),
-                author_name: redact(parts[2]),
-                author_email: redact(parts[3]),
-                date: parts[4].to_string(),
-                subject: redact(parts[5]),
-            });
-        }
-        Ok(commits)
+        parse_commits(&out)
     }
+
+    /// Lista solo los commits del rango `from..to`, en orden cronológico
+    /// inverso. Valida las dos refs antes de ejecutar git.
+    pub fn commits_between(&self, from: &str, to: &str) -> Result<Vec<CommitInfo>> {
+        self.validate_ref(from)?;
+        self.validate_ref(to)?;
+        let arg = commit_format_arg();
+        let range = format!("{from}..{to}");
+        let out = self.run_bytes(&["log", "--date=iso-strict", &arg, &range])?;
+        parse_commits(&out)
+    }
+}
+
+fn commit_format_arg() -> String {
+    let format = "%H%x1f%h%x1f%an%x1f%ae%x1f%aI%x1f%s%x1e";
+    format!("--format={format}")
+}
+
+fn parse_commits(out: &[u8]) -> Result<Vec<CommitInfo>> {
+    let text = String::from_utf8(out.to_vec())?;
+    let mut commits = Vec::new();
+    for record in text.split('\x1e') {
+        let record = record.trim_matches(|c| c == '\n' || c == '\r');
+        if record.is_empty() {
+            continue;
+        }
+        let parts: Vec<&str> = record.splitn(6, '\x1f').collect();
+        if parts.len() != 6 {
+            return Err(LupaError::GitFailed(
+                "formato de commit inesperado".to_string(),
+            ));
+        }
+        commits.push(CommitInfo {
+            hash: parts[0].to_string(),
+            short_hash: parts[1].to_string(),
+            author_name: redact(parts[2]),
+            author_email: redact(parts[3]),
+            date: parts[4].to_string(),
+            subject: redact(parts[5]),
+        });
+    }
+    Ok(commits)
 }
 
 fn parse_unified_diff(text: &str) -> Result<UnifiedDiff> {

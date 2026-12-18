@@ -31,9 +31,11 @@ fn cli_radar_prints_the_card_with_citations_and_exits() {
     let stderr = String::from_utf8(out.stderr).unwrap();
 
     assert_eq!(out.status.code(), Some(0), "stderr: {stderr}");
-    assert!(stdout.starts_with("RADAR — "), "{stdout}");
-    assert!(stdout.contains("lenguaje  Rust  Cargo.toml:"), "{stdout}");
-    assert!(stdout.contains("Arranque"), "{stdout}");
+    assert!(stdout.starts_with("▓▓▓ RADAR — "), "{stdout}");
+    assert!(stdout.contains("lenguaje  Rust"), "{stdout}");
+    assert!(stdout.contains("Cargo.toml:"), "{stdout}");
+    assert!(stdout.contains("ARRANQUE"), "{stdout}");
+    assert!(stdout.contains("RIESGOS"), "{stdout}");
     assert!(
         !stdout.contains('\u{1b}'),
         "sin colores si stdout no es terminal"

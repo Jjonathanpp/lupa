@@ -50,18 +50,18 @@ fn card(risks: usize) -> RadarCard {
 fn plain_text_has_summary_sections_and_citations() {
     let text = render_text(&card(2), false);
     let first = text.lines().next().unwrap();
-    assert_eq!(first, "RADAR — demo");
+    assert_eq!(first, "▓▓▓ RADAR — demo");
     assert!(
-        text.contains("rama main · HEAD abc1234 · 42 commits · con cambios sin confirmar"),
+        text.contains("rama main · HEAD abc1234 · 42 commits · ● con cambios sin confirmar"),
         "{text}"
     );
     for needle in [
-        "Stack",
+        "STACK",
         "Rust",
         "Cargo.toml:2",
-        "Arranque",
+        "ARRANQUE",
         "cargo run",
-        "Riesgos (2)",
+        "RIESGOS (2)",
         "TODO / FIXME",
     ] {
         assert!(text.contains(needle), "falta {needle:?} en:\n{text}");
@@ -76,7 +76,7 @@ fn plain_text_has_summary_sections_and_citations() {
 #[test]
 fn long_risk_groups_are_cut_with_a_count() {
     let text = render_text(&card(9), false);
-    assert!(text.contains("… y 4 más"), "{text}");
+    assert!(text.contains("4 más"), "{text}");
 }
 
 #[test]

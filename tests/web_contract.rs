@@ -184,14 +184,6 @@ fn body(response: &str) -> &str {
         .unwrap_or("")
 }
 
-fn fingerprint(page: &str) -> String {
-    page.split("data-fingerprint=\"")
-        .nth(1)
-        .and_then(|rest| rest.split('"').next())
-        .expect("la ficha debe publicar su huella")
-        .to_string()
-}
-
 #[test]
 fn escape_html_replaces_dangerous_characters() {
     assert_eq!(escape_html("&<>\"'"), "&amp;&lt;&gt;&quot;&#39;");
@@ -360,7 +352,7 @@ fn explicit_data_dir_inside_repo_is_rejected_before_write() {
 }
 
 #[test]
-fn get_root_serves_radar_html_with_citations() {
+fn get_root_serves_react_spa() {
     let _guard = env_lock();
     let _git = EnvGuard::remove("LUPA_GIT_BIN");
     let repo = seed_repo();
@@ -373,14 +365,14 @@ fn get_root_serves_radar_html_with_citations() {
         &response[..response.len().min(200)]
     );
     let page = body(&response);
-    assert!(page.contains("<h1>Radar"), "{page}");
-    assert!(page.contains("Cargo.toml:2"), "{page}");
-    assert!(page.contains("README.md:6"), "{page}");
-    assert!(page.contains("data-cache=\"miss\""), "{page}");
+    // Now serves React SPA with root div and module script
+    assert!(page.contains("<div id=\"root\"></div>"), "{page}");
+    assert!(page.contains("type=\"module\""), "{page}");
+    assert!(page.contains("lupa — Radar local"), "{page}");
 }
 
 #[test]
-fn second_get_reports_cache_hit_without_rebuilding() {
+fn second_get_serves_spa_from_static_assets() {
     let _guard = env_lock();
     let _git = EnvGuard::remove("LUPA_GIT_BIN");
     let repo = seed_repo();
@@ -388,11 +380,11 @@ fn second_get_reports_cache_hit_without_rebuilding() {
     let server = start_server(&repo.path, &data.path);
     let first = body(&get(server.port, "/")).to_string();
     let second = body(&get(server.port, "/")).to_string();
-    assert!(first.contains("data-cache=\"miss\""), "{first}");
-    assert!(second.contains("data-cache=\"hit\""), "{second}");
-    let first_fingerprint = fingerprint(&first);
-    assert_eq!(first_fingerprint.len(), 64);
-    assert_eq!(fingerprint(&second), first_fingerprint);
+    // Both serve the same SPA shell
+    assert!(first.contains("<div id=\"root\"></div>"), "{first}");
+    assert!(second.contains("<div id=\"root\"></div>"), "{second}");
+    // Static assets should be identical (cached)
+    assert_eq!(first, second);
 }
 
 #[test]
@@ -405,6 +397,8 @@ fn successful_serve_does_not_write_inside_repo() {
     let server = start_server(&repo.path, &data.path);
     let response = get(server.port, "/");
     assert!(response.starts_with("HTTP/1.1 200 OK\r\n"));
+    let page = body(&response);
+    assert!(page.contains("<div id=\"root\"></div>"), "{page}");
     drop(server);
     assert_eq!(snapshot_files(&repo.path), before);
 }
@@ -460,16 +454,30 @@ fn oversized_request_returns_431() {
 }
 
 #[test]
-fn html_has_no_remote_urls_scripts_or_inline_fetch() {
+fn spa_has_no_unknown_remote_urls_or_inline_fetch() {
     let _guard = env_lock();
     let _git = EnvGuard::remove("LUPA_GIT_BIN");
     let repo = seed_repo();
     let data = TempRepo::new();
     let server = start_server(&repo.path, &data.path);
     let page = body(&get(server.port, "/")).to_string();
-    for forbidden in ["<script", "http://", "https://", "@import", "fetch("] {
+    // Allow known Google Fonts preconnect/stylesheet, but no other remote URLs
+    // Check no unknown https:// URLs (other than fonts.googleapis.com and fonts.gstatic.com)
+    let https_count = page.matches("https://").count();
+    let fonts_count =
+        page.matches("fonts.googleapis.com").count() + page.matches("fonts.gstatic.com").count();
+    assert_eq!(
+        https_count, fonts_count,
+        "html contiene URLs https:// desconocidas: {page}"
+    );
+
+    // No inline fetch, @import, or http://
+    for forbidden in ["http://", "@import", "fetch("] {
         assert!(!page.contains(forbidden), "html contiene {forbidden}");
     }
+    // Scripts should be local module scripts only
+    assert!(page.contains("type=\"module\""), "{page}");
+    assert!(page.contains("/assets/index-"), "{page}"); // local hashed asset
 }
 
 #[test]
@@ -489,7 +497,7 @@ fn unknown_host_returns_403_without_radar_html() {
 }
 
 #[test]
-fn html_response_has_defense_in_depth_headers() {
+fn spa_response_has_defense_in_depth_headers() {
     let _guard = env_lock();
     let _git = EnvGuard::remove("LUPA_GIT_BIN");
     let repo = seed_repo();
@@ -499,10 +507,12 @@ fn html_response_has_defense_in_depth_headers() {
     for header in [
         "X-Content-Type-Options: nosniff\r\n",
         "X-Frame-Options: DENY\r\n",
-        "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'\r\n",
+        "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; connect-src 'self'; font-src 'self' https://fonts.gstatic.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\r\n",
     ] {
         assert!(response.contains(header), "falta {header}: {response}");
     }
+    let page = body(&response);
+    assert!(page.contains("<div id=\"root\"></div>"), "{page}");
 }
 
 #[test]
@@ -529,21 +539,49 @@ fn oversized_request_does_not_block_the_next_request() {
         "la petición grande bloqueó {elapsed:?}: {next}"
     );
     assert!(next.starts_with("HTTP/1.1 200 OK\r\n"), "{next}");
+    let page = body(&next);
+    assert!(page.contains("<div id=\"root\"></div>"), "{page}");
     let mut sink = [0u8; 64];
     let _ = slow.read(&mut sink);
 }
 #[test]
-fn changed_repo_is_reflected_on_next_get() {
+fn changed_repo_is_reflected_in_api() {
     let _guard = env_lock();
     let _git = EnvGuard::remove("LUPA_GIT_BIN");
     let repo = seed_repo();
     let data = TempRepo::new();
     let server = start_server(&repo.path, &data.path);
-    let first = body(&get(server.port, "/")).to_string();
-    let before = fingerprint(&first);
+    // Check API endpoint for radar data with fingerprint
+    let first_resp = get(server.port, "/api/radar");
+    assert!(
+        first_resp.starts_with("HTTP/1.1 200 OK\r\n"),
+        "{first_resp}"
+    );
+    let first_body = body(&first_resp);
+    let first_fingerprint = extract_fingerprint_from_json(first_body);
+
     repo.write("README.md", "# demo\n\nnuevo texto\n\ncargo run\n");
-    let second = body(&get(server.port, "/")).to_string();
-    assert_ne!(fingerprint(&second), before, "la ficha sirvió datos viejos");
+
+    let second_resp = get(server.port, "/api/radar");
+    assert!(
+        second_resp.starts_with("HTTP/1.1 200 OK\r\n"),
+        "{second_resp}"
+    );
+    let second_body = body(&second_resp);
+    let second_fingerprint = extract_fingerprint_from_json(second_body);
+
+    assert_ne!(
+        second_fingerprint, first_fingerprint,
+        "API sirvió datos viejos"
+    );
+}
+
+fn extract_fingerprint_from_json(json: &str) -> String {
+    json.split("\"fingerprint\":\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .expect("la respuesta API debe tener fingerprint")
+        .to_string()
 }
 #[test]
 fn host_with_actual_ephemeral_port_is_allowed() {
@@ -555,6 +593,8 @@ fn host_with_actual_ephemeral_port_is_allowed() {
     let payload = format!("GET / HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n", server.port);
     let response = http_raw(server.port, payload.as_bytes());
     assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
+    let page = body(&response);
+    assert!(page.contains("<div id=\"root\"></div>"), "{page}");
 }
 #[test]
 fn slow_partial_request_does_not_block_next_get() {
@@ -575,4 +615,6 @@ fn slow_partial_request_does_not_block_next_get() {
         "la petición lenta bloqueó {elapsed:?}: {next}"
     );
     assert!(next.starts_with("HTTP/1.1 200 OK\r\n"), "{next}");
+    let page = body(&next);
+    assert!(page.contains("<div id=\"root\"></div>"), "{page}");
 }

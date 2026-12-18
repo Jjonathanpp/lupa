@@ -4,72 +4,17 @@ use crate::domain::{
 };
 use crate::evidence::render as render_evidence;
 use crate::web::escape::escape_html;
+use crate::web::layout::{document_end, document_start, nav, repo_name};
 
 /// Riesgos visibles por grupo antes de plegar el resto en `<details>`.
 const VISIBLE_RISKS: usize = 8;
 
-const HEAD: &str = r#"<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Radar · lupa</title>
-<style>
-:root{--bg:#020617;--card:#0E1223;--card2:#111830;--line:#334155;--text:#F8FAFC;--muted:#94A3B8;--accent:#22C55E;--warn:#F59E0B;--info:#38BDF8}
-*{box-sizing:border-box}
-body{margin:0;padding:2rem 1rem 3rem;background:var(--bg);color:var(--text);font-family:"JetBrains Mono","IBM Plex Sans",ui-monospace,monospace;line-height:1.6}
-main{max-width:72rem;margin:0 auto}
-h1{color:var(--accent);font-size:clamp(1.8rem,4vw,2.6rem);margin:0;line-height:1.2}
-.repo-name{color:var(--text);font-weight:400}
-h2{color:var(--accent);font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;margin:0 0 .75rem}
-h3{color:var(--muted);font-size:.8rem;font-weight:400;margin:.9rem 0 .35rem}
-p{margin:.35rem 0}
-.top{border-bottom:1px solid var(--line);padding-bottom:1rem;margin-bottom:1.25rem}
-.meta{color:var(--muted);font-size:.8rem;margin:.5rem 0 0;word-break:break-all}
-.badges{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
-.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:.1rem .65rem;font-size:.78rem;color:var(--muted);background:var(--card)}
-.badge.ok{color:var(--accent);border-color:var(--accent)}
-.badge.warn{color:var(--warn);border-color:var(--warn)}
-.badge.info{color:var(--info);border-color:var(--info)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.75rem;margin-bottom:1.25rem}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:.6rem;padding:.8rem 1rem;display:flex;flex-direction:column}
-.stat-value{font-size:1.6rem;font-weight:700;color:var(--text);line-height:1.2}
-.stat-label{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.08em}
-.stat.alert .stat-value{color:var(--warn)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(20rem,1fr));gap:1rem}
-section{background:var(--card);border:1px solid var(--line);border-radius:.6rem;padding:1rem 1.1rem}
-section.wide{grid-column:1/-1}
-ul{margin:0;padding-left:0;list-style:none}
-li{margin:.3rem 0;padding-left:1rem;position:relative}
-li::before{content:"›";position:absolute;left:0;color:var(--accent)}
-dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:.3rem 1rem}
-dt{color:var(--muted)}
-dd{margin:0;word-break:break-word}
-code{background:var(--card2);border:1px solid var(--line);border-radius:.3rem;padding:.05rem .4rem;color:var(--text)}
-.cite{display:inline-block;margin-left:.4rem;padding:0 .45rem;border-radius:.3rem;background:var(--card2);color:var(--muted);font-size:.75rem;vertical-align:middle}
-.empty{color:var(--muted);font-style:italic}
-.chips{display:flex;flex-wrap:wrap;gap:.5rem}
-.chips li{padding-left:0;margin:0}
-.chips li::before{content:none}
-.group{border-top:1px solid var(--line);padding-top:.6rem;margin-top:.6rem}
-.group:first-of-type{border-top:0;margin-top:0;padding-top:0}
-.group-head{display:flex;align-items:center;gap:.6rem;margin-bottom:.35rem}
-.count{background:var(--card2);border-radius:999px;padding:0 .55rem;font-size:.78rem;color:var(--text)}
-details summary{cursor:pointer;color:var(--muted);margin:.35rem 0;font-size:.85rem}
-footer{color:var(--muted);font-size:.75rem;text-align:center;margin-top:2rem}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-</style>
-</head>
-<body>
-"#;
-
-const FOOT: &str = "<footer>Ficha determinista · sin IA · servida solo en tu equipo</footer>\n</main>\n</body>\n</html>\n";
-
 pub fn render_card(card: &RadarCard) -> String {
     let facts = &card.facts;
-    let mut out = String::from(HEAD);
+    let mut out = document_start("Radar — lupa");
+    out.push_str(&nav("radar"));
     out.push_str(&format!(
-        "<main data-cache=\"{}\" data-fingerprint=\"{}\">\n",
+        "<main data-page=\"radar\" data-cache=\"{}\" data-fingerprint=\"{}\">\n",
         cache_state(card.from_cache),
         escape_html(&card.fingerprint)
     ));
@@ -88,7 +33,9 @@ pub fn render_card(card: &RadarCard) -> String {
     render_folder(&mut out, &facts.folder_map);
     out.push_str("</div>\n");
 
-    out.push_str(FOOT);
+    out.push_str(&document_end(
+        "Ficha determinista · sin IA · servida solo en tu equipo",
+    ));
     out
 }
 
@@ -98,16 +45,6 @@ fn cache_state(from_cache: bool) -> &'static str {
     } else {
         "miss"
     }
-}
-
-/// Último segmento de la ruta del repo, con `/` o `\` como separador.
-fn repo_name(repo_id: &str) -> &str {
-    repo_id
-        .trim_end_matches(['/', '\\'])
-        .rsplit(['/', '\\'])
-        .next()
-        .filter(|name| !name.is_empty())
-        .unwrap_or(repo_id)
 }
 
 fn render_header(out: &mut String, card: &RadarCard) {
@@ -341,7 +278,8 @@ fn render_folder(out: &mut String, nodes: &[FolderNode]) {
 
 #[cfg(test)]
 mod tests {
-    use super::{cache_state, render_card, repo_name};
+    use super::{cache_state, render_card};
+    use crate::web::layout::repo_name;
 
     #[test]
     fn cache_state_has_exactly_two_values() {

@@ -51,6 +51,11 @@ pub fn run_explain<W: Write, E: Write>(
     };
 
     let validated = crate::strict::validate_text_with_dossier(repo, &raw, &dossier);
+    let short: String = card.fingerprint.chars().take(12).collect();
+    let detail = format!("explicación validada · huella {short}");
+    if let Err(error) = crate::ledger::append(&resolved, "explain", &detail) {
+        return write_lupa_error(stderr, &error);
+    }
     writeln!(stdout, "{validated}")?;
     Ok(0)
 }

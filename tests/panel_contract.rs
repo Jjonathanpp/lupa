@@ -102,12 +102,13 @@ fn unknown_keys_are_ignored() {
 }
 
 #[test]
-fn manifest_does_not_depend_on_ratatui() {
-    let manifest = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
-        .expect("Cargo.toml debe existir");
+fn panel_module_does_not_depend_on_ratatui() {
+    let panel_source =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/panel.rs"))
+            .expect("src/panel.rs debe existir");
 
     assert!(
-        !manifest.contains("ratatui"),
+        !panel_source.contains("ratatui"),
         "D-28: el panel del hito 1 no debe depender de ratatui"
     );
 }

@@ -13,17 +13,25 @@ pub enum Command {
     Diff { from: String, to: String },
     Checks { from: String, to: String },
     Review { from: String, to: String },
+    Export { from: String, to: String },
+    History,
+    Tui,
 }
 
 impl Command {
     /// Nombre del subcomando que necesita un rango de refs, si aplica.
     fn range_label(&self) -> Option<&'static str> {
         match self {
-            Command::Radar | Command::Doctor | Command::Commits => None,
+            Command::Radar
+            | Command::Doctor
+            | Command::Commits
+            | Command::History
+            | Command::Tui => None,
             Command::Compare { .. } => Some("compare"),
             Command::Diff { .. } => Some("diff"),
             Command::Checks { .. } => Some("checks"),
             Command::Review { .. } => Some("review"),
+            Command::Export { .. } => Some("export"),
         }
     }
 
@@ -34,7 +42,12 @@ impl Command {
             Command::Diff { .. } => Command::Diff { from, to },
             Command::Checks { .. } => Command::Checks { from, to },
             Command::Review { .. } => Command::Review { from, to },
-            other @ (Command::Radar | Command::Doctor | Command::Commits) => other,
+            Command::Export { .. } => Command::Export { from, to },
+            other @ (Command::Radar
+            | Command::Doctor
+            | Command::Commits
+            | Command::History
+            | Command::Tui) => other,
         }
     }
 }
@@ -117,6 +130,21 @@ where
                 });
                 args.next();
             }
+            "export" => {
+                command = Some(Command::Export {
+                    from: String::new(),
+                    to: String::new(),
+                });
+                args.next();
+            }
+            "history" => {
+                command = Some(Command::History);
+                args.next();
+            }
+            "tui" => {
+                command = Some(Command::Tui);
+                args.next();
+            }
             _ => {}
         }
     }
@@ -192,13 +220,16 @@ where
         command = command.take().map(|item| item.with_range(from, to));
     } else if compare_from.is_some() || compare_to.is_some() {
         return Err(LupaError::InvalidConfig(
-            "--from/--to requieren compare, diff, checks o review".to_string(),
+            "--from/--to requieren compare, diff, checks, review o export".to_string(),
         ));
     }
 
     let review = matches!(command, Some(Command::Review { .. }));
-    // `radar` usa la caché, así que es el único subcomando con --data-dir.
-    let data_dir_allowed = matches!(command, Some(Command::Radar));
+    // Los subcomandos que leen o escriben datos locales aceptan --data-dir.
+    let data_dir_allowed = matches!(
+        command,
+        Some(Command::Radar | Command::Export { .. } | Command::History | Command::Tui)
+    );
     let bad_data_dir = data_dir.is_some() && !data_dir_allowed;
     if command.is_some() && (serve || bad_data_dir || ((explain || yes) && !review)) {
         return Err(LupaError::InvalidConfig(
@@ -285,6 +316,40 @@ mod tests {
         );
         assert!(args.yes);
         assert!(!args.explain);
+    }
+
+    #[test]
+    fn parse_args_from_accepts_export_and_data_dir() {
+        let args = super::parse_args_from([
+            "export",
+            "--repo",
+            "demo",
+            "--from",
+            "base",
+            "--to",
+            "HEAD",
+            "--data-dir",
+            "datos",
+        ])
+        .expect("parsear export");
+
+        assert_eq!(
+            args.command,
+            Some(super::Command::Export {
+                from: "base".to_string(),
+                to: "HEAD".to_string(),
+            })
+        );
+        assert_eq!(args.data_dir, Some(std::path::PathBuf::from("datos")));
+    }
+
+    #[test]
+    fn parse_args_from_accepts_history_with_data_dir() {
+        let args = super::parse_args_from(["history", "--repo", "demo", "--data-dir", "datos"])
+            .expect("parsear history");
+
+        assert_eq!(args.command, Some(super::Command::History));
+        assert_eq!(args.data_dir, Some(std::path::PathBuf::from("datos")));
     }
 
     #[test]

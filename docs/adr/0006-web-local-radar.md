@@ -62,3 +62,18 @@ dos tonos de apoyo para estados (`--warn:#F59E0B`, `--info:#38BDF8`) y un fondo
 secundario (`--card2:#111830`). La página sigue sin scripts, sin `@import` y sin
 URLs remotas; los riesgos largos se pliegan con `<details>` (sin JS). Contrato
 en `tests/web_view_contract.rs`.
+
+## Nota 2026-12-15 — web multipágina sin JS y CLI de ledger/export
+
+Se amplía la web local sin salir del contrato loopback y sin JavaScript:
+
+- Rutas: `GET /` (Radar), `GET /historial`, `GET /resumen?from=<ref>&to=<ref>`, `GET /explicar` (vista previa) y `POST /explicar` (envío con consentimiento). El despacho vive en `src/web/app.rs`; las páginas comparten `src/web/layout.rs` y `src/web/pages.rs`.
+- CSP actualizada: `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`. Siguen prohibidos `<script>`, `http://`, `https://`, `@import` y `fetch(`; las páginas son autocontenidas.
+- El historial se lee del ledger append-only fuera del repo y se muestra más reciente primero, redactado; leerlo vacío no crea el archivo.
+- `/resumen` usa `src/summary.rs` (git + checks + `export::render`), imprime Markdown determinista y registra una entrada `export` redactada solo tras validar refs y generar el resumen.
+- `/explicar` muestra el dossier redactado exacto y un token derivado de SHA-256 de prefijo fijo + huella + dossier; el `POST` exige `consent=yes` y token/huella vigentes. Ante repositorio cambiado responde 409 sin leer caché ni abrir red; el envío usa `explain_cached` con `Consent::for_dossier`, validación estricta con citas y registra `explain` en el ledger.
+- El servidor lee cabeceras y cuerpo POST según `Content-Length` (límite 4096 bytes), mantiene Host allowlist y responde 400/403/404/405/409/413/431/500 con cuerpos fijos.
+- CLI: se añaden `export --from/--to` y `history`; ambos aceptan `--data-dir` con la misma prioridad que la web. `--explain --yes` y el panel también registran `explain` en el ledger. La salida de export es el Markdown PR determinista; history lista `[acción] detalle` más reciente primero.
+- Contratos nuevos: `tests/web_pages_contract.rs` (7 tests) y `tests/cli_export_history_contract.rs` (4 tests); se actualizó la aserción CSP de `tests/web_contract.rs`. El servidor y los tests existentes siguen pasando.
+- Verificación 2026-12-15: `cargo test --all-targets` → exit 0, 239 passed / 0 failed en 47 bloques; `tests/web_pages_contract.rs` 7/7, `tests/cli_export_history_contract.rs` 4/4, `tests/web_contract.rs` 26/26 y `tests/web_view_contract.rs` 6/6; `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` → exit 0.
+- Límites vigentes: sin TUI ratatui, sin cobertura numérica ni `cargo audit` (herramientas no instaladas), sin PR. Los cambios de esta sesión quedan en el árbol de trabajo sin commit.

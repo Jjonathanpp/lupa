@@ -5,9 +5,18 @@ Este archivo existe para que una futura sesion pueda retomar sin repetir el cont
 ## Que es
 
 Herramienta local en Rust para entender repos desconocidos (Radar) y revisar cambios (Lupa).
-IA vía FreeLLMAPI en loopback (`127.0.0.1:31415`), modo estricto con citas, sin frontend, sin auto-fix.
+IA vía FreeLLMAPI en loopback (`127.0.0.1:31415`), modo estricto con citas, con web local multipágina sin JS (ADR 0006) y panel de terminal; sin auto-fix.
 
-## Estado al 2026-12-08
+## Estado al 2026-12-15
+
+- Rama `fix/explain-prompt-task` (5 commits por delante de `origin/main` en `870758a`); los cambios de la web multipágina, CLI export/history y ledger quedan sin commit en el árbol de trabajo. No se hizo push.
+- Web local sin JS: `GET /` (Radar), `GET /historial`, `GET /resumen?from=..&to=..`, `GET /explicar` (vista previa del dossier) y `POST /explicar` (consentimiento + token/huella; 409 si el repo cambió). CSP: `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`.
+- El historial muestra el ledger más reciente primero, redactado; el resumen usa `src/summary.rs` y registra `export`; la explicación validada registra `explain`. El usuario debe marcar la casilla de consentimiento en `/explicar`; nunca se envía sin ella.
+- CLI: `lupa export --repo .. --from .. --to ..` imprime el resumen PR determinista y registra `export`; `lupa history --repo ..` lista `[acción] detalle` más reciente primero. Ambos aceptan `--data-dir`. `--explain --yes` y el panel también registran `explain`.
+- Verificación 2026-12-15: `cargo test --all-targets` → exit 0, 239 passed / 0 failed en 47 bloques; `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` → exit 0; `git diff --check` → exit 0 (avisos LF/CRLF). Contratos web: `web_contract` 26, `web_pages_contract` 7, `web_view_contract` 6; CLI: `cli_export_history_contract` 4.
+- Documentación: ADR 0006, README, backlog (S-027), tdd-evidence y VERIFICATION_REPORT actualizados. S-020 sigue Pendiente: `cargo llvm-cov`, `cargo audit` y `gh` no están instalados; cobertura, auditoría y PR NO EJECUTADOS.
+
+## Estado al 2026-12-08 (histórico)
 
 - Hitos 1 a 6 publicados en `origin/main`; el último commit de código es `d35022c`.
 - Migración de Ollama a FreeLLMAPI en `e2c4fbf`. Hito 3 en `f9cec51` (`commits`, `compare`, `diff`); hito 4 en `15d1891` (`checks`); hito 5 en `f73255d` (`review_diff`) y su subcomando en `4c219b8`; hito 6 en `1f53478` (`ledger` y `export`). Todo publicado.
@@ -35,16 +44,16 @@ IA vía FreeLLMAPI en loopback (`127.0.0.1:31415`), modo estricto con citas, sin
 2. IA solo lectura/opinion; nunca escribe, commit ni push.
 3. Radar determinista funciona sin IA.
 4. Cada afirmacion de la IA cita un archivo o pasa a «no lo sé».
-5. Backend puro; sin diseno frontend (ADR 0005).
+5. Backend puro con web local sin JS; ADR 0006 supera ADR 0005 solo en la capa de presentación.
 6. Git via CLI, refs validados, sin shell.
 7. TDD con evidencia RED/GREEN en `docs/tdd-evidence.md`.
 
 ## Proximo paso exacto
 
-El cierre de S-019 quedó en `f260f87`. El fix del parser de diff (S-022) está en el árbol
-de trabajo con evidencia RED/GREEN y debe commitearse. Después, pedir autorización
-explícita antes de cualquier push. S-020 sigue bloqueada por herramientas no instaladas;
-no declarar cobertura ni auditoría. No hacer push sin confirmación del usuario.
+El bloque actual (web multipágina + CLI export/history) está en el árbol de trabajo sin
+commit. Revisar y, si el usuario lo autoriza, commitear en la rama actual; no hacer push
+sin confirmación explícita. S-020 sigue bloqueada por herramientas no instaladas; no
+declarar cobertura ni auditoría.
 
 ## Convenciones
 

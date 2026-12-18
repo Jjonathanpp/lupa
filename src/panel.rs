@@ -38,7 +38,7 @@ pub const CONSENT_PROMPT: &str = "¿Enviar el dossier redactado a FreeLLMAPI? Lo
 pub const CONSENT_DECLINED: &str = "explicación cancelada: no se envió nada";
 pub const COMPARE_CANCELLED: &str = "comparación cancelada: falta la ref de origen";
 
-/// Panel por líneas: sin ratatui y sin leer el repo.
+/// Panel por líneas: sin TUI y sin leer el repo.
 pub fn render_startup_panel(repo_label: &str) -> String {
     format!(
         "RADAR — {repo_label}\n\n[1] Explicar con IA   [2] Ver commits   [3] Comparar ramas   [q] Salir   [r] Redibujar\n"

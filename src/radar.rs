@@ -36,18 +36,39 @@ pub fn render_text(card: &RadarCard, color: bool) -> String {
     use crate::evidence::render;
     use crate::redaction::redact;
 
+    // ANSI color codes matching the web palette
+    const RESET: &str = "\u{1b}[0m";
+    const BOLD: &str = "\u{1b}[1m";
+    const DIM: &str = "\u{1b}[2m";
+    const ACCENT: &str = "\u{1b}[38;2;34;197;94m"; // #22C55E
+    const INFO: &str = "\u{1b}[38;2;56;189;248m"; // #38BDF8
+    const WARN: &str = "\u{1b}[38;2;245;158;11m"; // #F59E0B
+    const DANGER: &str = "\u{1b}[38;2;248;113;113m"; // #F87171
+    const MUTED: &str = "\u{1b}[38;2;148;163;184m"; // #94A3B8
+    const TEXT: &str = "\u{1b}[38;2;248;250;252m"; // #F8FAFC
+    const TEXT2: &str = "\u{1b}[38;2;226;232;240m"; // #E2E8F0
+
     let paint = |code: &str, text: &str| {
         if color {
-            format!("\u{1b}[{code}m{text}\u{1b}[0m")
+            format!("{code}{text}{RESET}")
         } else {
             text.to_string()
         }
     };
-    let title = |text: &str| paint("1;32", text);
-    let dim = |text: &str| paint("2", text);
+    let title = |text: &str| paint(&format!("{BOLD}{ACCENT}"), text);
+    let subtitle = |text: &str| paint(&format!("{BOLD}{INFO}"), text);
+    let dim = |text: &str| paint(DIM, text);
+    let accent = |text: &str| paint(ACCENT, text);
+    let info = |text: &str| paint(INFO, text);
+    let warn = |text: &str| paint(WARN, text);
+    let _danger = |text: &str| paint(DANGER, text);
+    let _muted = |text: &str| paint(MUTED, text);
+    let text_color = |text: &str| paint(TEXT, text);
+    let text2 = |text: &str| paint(TEXT2, text);
+
     let cites = |refs: &[EvidenceRef]| -> String {
         refs.iter()
-            .map(|reference| redact(&render(reference)))
+            .map(|reference| dim(&redact(&render(reference))))
             .collect::<Vec<_>>()
             .join(", ")
     };
@@ -61,27 +82,41 @@ pub fn render_text(card: &RadarCard, color: bool) -> String {
         .next()
         .unwrap_or(&card.repo_id);
     let mut out = String::new();
+
+    // Header with accent line
+    let header_line = "═".repeat(60);
     out.push_str(&format!(
-        "{}\n",
-        title(&format!("RADAR — {}", redact(name)))
+        "{}\n{}\n",
+        title(&format!("▓▓▓ RADAR — {}", redact(name))),
+        dim(&header_line)
     ));
-    let state = if git.dirty {
-        paint("33", "con cambios sin confirmar")
+
+    let state_label = if git.dirty {
+        warn("● con cambios sin confirmar")
     } else {
-        paint("32", "limpio")
+        accent("● limpio")
     };
     out.push_str(&format!(
-        "rama {} · HEAD {} · {} commits · {state}\n",
-        redact(&git.branch),
-        redact(&git.head),
-        git.commit_count
+        "  rama {} · HEAD {} · {} commits · {}\n",
+        info(&redact(&git.branch)),
+        info(&redact(&git.head)),
+        text_color(&git.commit_count.to_string()),
+        state_label
+    ));
+    out.push_str(&format!(
+        "  huella {} · generado {}\n\n",
+        dim(&card.fingerprint[..12]),
+        dim(&card.generated_at)
     ));
 
     let section = |out: &mut String, heading: &str, rows: &[(&str, &Claim)]| {
         if rows.is_empty() {
             return;
         }
-        out.push_str(&format!("\n{}\n", title(heading)));
+        out.push_str(&format!("\n{}\n", subtitle(heading)));
+        let sep = "─".repeat(40);
+        out.push_str(&dim(&sep));
+        out.push('\n');
         let width = rows
             .iter()
             .map(|(label, _)| label.chars().count())
@@ -90,10 +125,10 @@ pub fn render_text(card: &RadarCard, color: bool) -> String {
         for (label, claim) in rows {
             let pad = width - label.chars().count();
             out.push_str(&format!(
-                "  {}{}  {}  {}\n",
+                "  {}{}  {}\n    {}\n",
                 dim(label),
                 " ".repeat(pad),
-                redact(&claim.text),
+                text2(&redact(&claim.text)),
                 dim(&cites(&claim.evidence))
             ));
         }
@@ -103,7 +138,7 @@ pub fn render_text(card: &RadarCard, color: bool) -> String {
     if let Some(license) = &facts.license {
         stack.push(("licencia", license));
     }
-    section(&mut out, "Stack", &stack);
+    section(&mut out, "STACK", &stack);
 
     let start: Vec<(&str, &Claim)> = facts
         .start_commands
@@ -111,29 +146,35 @@ pub fn render_text(card: &RadarCard, color: bool) -> String {
         .map(|c| ("comando", c))
         .chain(facts.entry_points.iter().map(|c| ("entrada", c)))
         .collect();
-    section(&mut out, "Arranque", &start);
+    section(&mut out, "ARRANQUE", &start);
 
-    let detected = |claims: &[Claim]| {
+    let detected = |claims: &[Claim]| -> String {
         if claims.is_empty() {
-            "no detectado".to_string()
+            dim("no detectado").to_string()
         } else {
             claims
                 .iter()
-                .map(|c| redact(&c.text))
+                .map(|c| text2(&redact(&c.text)))
                 .collect::<Vec<_>>()
                 .join(", ")
         }
     };
-    out.push_str(&format!("\n{}\n", title("Calidad")));
+    out.push_str(&format!("\n{}\n", subtitle("CALIDAD")));
+    let sep2 = "─".repeat(40);
+    out.push_str(&dim(&sep2));
+    out.push('\n');
     out.push_str(&format!("  tests: {}\n", detected(&facts.tests_detected)));
     out.push_str(&format!("  ci: {}\n", detected(&facts.ci_detected)));
 
     out.push_str(&format!(
         "\n{}\n",
-        title(&format!("Riesgos ({})", facts.risks.len()))
+        subtitle(&format!("RIESGOS ({})", facts.risks.len()))
     ));
+    let sep3 = "─".repeat(40);
+    out.push_str(&dim(&sep3));
+    out.push('\n');
     if facts.risks.is_empty() {
-        out.push_str("  sin riesgos detectados\n");
+        out.push_str(&format!("  {}\n", dim("sin riesgos detectados")));
     }
     for kind in RiskKind::ORDER {
         let group: Vec<_> = facts
@@ -144,24 +185,34 @@ pub fn render_text(card: &RadarCard, color: bool) -> String {
         if group.is_empty() {
             continue;
         }
-        out.push_str(&format!(
-            "  {} ×{}\n",
-            paint("33", kind.label()),
-            group.len()
-        ));
+        let is_warn = group
+            .iter()
+            .any(|r| r.severity == crate::domain::Severity::Warn);
+        let kind_label = if is_warn {
+            warn(kind.label())
+        } else {
+            info(kind.label())
+        };
+        out.push_str(&format!("  {} ×{}\n", kind_label, group.len()));
         for risk in group.iter().take(VISIBLE_RISKS) {
             out.push_str(&format!(
-                "    {}  {}\n",
-                redact(&risk.message),
+                "    ▸ {}  {}\n",
+                text2(&redact(&risk.message)),
                 dim(&cites(&risk.evidence))
             ));
         }
         if group.len() > VISIBLE_RISKS {
             out.push_str(&format!(
-                "    {}\n",
-                dim(&format!("… y {} más", group.len() - VISIBLE_RISKS))
+                "    {} {} más\n",
+                dim("…"),
+                dim(&format!("{}", group.len() - VISIBLE_RISKS))
             ));
         }
     }
+
+    // Footer
+    let footer_line = "═".repeat(60);
+    out.push_str(&format!("\n{}\n", dim(&footer_line)));
+    out.push_str(&dim("  ficha determinista · sin IA · solo tu equipo\n"));
     out
 }

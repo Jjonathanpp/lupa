@@ -21,4 +21,6 @@ pub mod redaction;
 pub mod repo;
 pub mod review;
 pub mod strict;
+pub mod summary;
+pub mod tui;
 pub mod web;
