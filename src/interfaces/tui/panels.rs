@@ -155,7 +155,7 @@ pub fn draw_radar(f: &mut Frame, app: &TuiApp, area: Rect) {
             "{} · rama {} · commit {} · {} commits · {}",
             card.repo_id,
             card.facts.git.branch,
-            &card.facts.git.head,
+            card.facts.git.head,
             card.facts.git.commit_count,
             if card.from_cache {
                 "cache HIT"
