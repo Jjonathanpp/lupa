@@ -12,7 +12,7 @@ use crate::review::MAX_DOSSIER_CHARS;
 use crate::strict;
 use crate::summary;
 use crate::web::config::WebConfig;
-use crate::web::http::{Request, Response};
+use crate::web::http::{Request, RequestError, Response};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::result::Result as StdResult;
@@ -26,13 +26,57 @@ struct ApiErrorResponse {
 
 fn api_error_response(error: &LupaError) -> Response {
     let status = crate::web::status::status_for(error);
-    Response::json(
+    api_error(status, &error.to_string(), None)
+}
+
+/// Respuesta de error JSON uniforme para la API.
+pub fn api_error(status: u16, message: &str, extra_header: Option<&'static str>) -> Response {
+    let mut response = Response::json(
         status,
         &ApiErrorResponse {
-            error: error.to_string(),
+            error: message.to_string(),
             status: Some(status),
         },
-    )
+    );
+    if let Some(header) = extra_header {
+        response.extra_header = header;
+    }
+    response
+}
+
+/// Cabecera Allow que corresponde a cada endpoint conocido de la API.
+pub fn allow_header_for(path: &str) -> Option<&'static str> {
+    match path {
+        "/api/radar" | "/api/history" | "/api/health" => Some("Allow: GET\r\n"),
+        "/api/summary" => Some("Allow: POST\r\n"),
+        "/api/explain" => Some("Allow: GET, POST\r\n"),
+        _ => None,
+    }
+}
+
+/// Traduce un error del parser HTTP a la respuesta JSON que espera /api/*.
+/// Devuelve None si la ruta no pertenece a la API.
+pub fn api_request_error_response(error: RequestError, path: &str) -> Option<Response> {
+    if !path.starts_with("/api/") {
+        return None;
+    }
+    let (status, message) = match error {
+        RequestError::Malformed => (400, "Solicitud JSON no válida"),
+        RequestError::MethodNotAllowed => (405, "Método no permitido"),
+        RequestError::NotFound => (404, "API endpoint not found"),
+        RequestError::TooLarge => (431, "Cabeceras de la solicitud demasiado grandes"),
+        RequestError::PayloadTooLarge => (413, "El cuerpo de la solicitud es demasiado grande"),
+        RequestError::UnsupportedMediaType => {
+            (415, "Content-Type no soportado; usa application/json")
+        }
+        RequestError::Forbidden => (403, "Origen no permitido"),
+    };
+    let allow = if matches!(error, RequestError::MethodNotAllowed) {
+        Some(allow_header_for(path).unwrap_or("Allow: GET, POST\r\n"))
+    } else {
+        None
+    };
+    Some(api_error(status, message, allow))
 }
 
 #[derive(Serialize)]
@@ -217,38 +261,16 @@ pub fn api_respond(request: &Request, config: &WebConfig, git: &GitProvider) -> 
     match (request.method.as_str(), request.path.as_str()) {
         ("GET", "/api/radar") => api_radar_response(config, git),
         ("GET", "/api/history") => api_history_response(config),
-        ("GET", "/api/summary") => api_summary_response(request, config, git),
+        ("POST", "/api/summary") => api_summary_response(request, config, git),
         ("GET", "/api/explain") => api_explain_preview_response(config, git),
         ("POST", "/api/explain") => api_explain_submit_response(request, config, git),
         ("GET", "/api/health") => Response::json(200, &serde_json::json!({ "status": "ok" })),
-        // Known API endpoints with unsupported methods
-        (method, "/api/radar")
-        | (method, "/api/history")
-        | (method, "/api/summary")
-        | (method, "/api/explain")
-        | (method, "/api/health")
-            if method != "GET" && !(method == "POST" && request.path == "/api/explain") =>
-        {
-            let mut response = Response::json(
-                405,
-                &ApiErrorResponse {
-                    error: "Método no permitido".to_string(),
-                    status: Some(405),
-                },
-            );
-            response.extra_header = "Allow: GET\r\n";
-            if request.path == "/api/explain" {
-                response.extra_header = "Allow: GET, POST\r\n";
-            }
-            response
-        }
-        _ => Response::json(
-            404,
-            &ApiErrorResponse {
-                error: "API endpoint not found".to_string(),
-                status: Some(404),
-            },
+        (_, path) if allow_header_for(path).is_some() => api_error(
+            405,
+            "Método no permitido",
+            allow_header_for(path),
         ),
+        _ => api_error(404, "API endpoint not found", None),
     }
 }
 
@@ -281,39 +303,22 @@ fn field<'a>(pairs: &'a [(String, String)], key: &str) -> Option<&'a str> {
 }
 
 fn api_summary_response(request: &Request, config: &WebConfig, git: &GitProvider) -> Response {
-    if request.query.is_empty() {
-        return Response::json(
-            400,
-            &ApiErrorResponse {
-                error: "Indica las dos referencias (desde y hasta) para generar el resumen."
-                    .to_string(),
-                status: Some(400),
-            },
-        );
-    }
-    let from = field(&request.query, "from").map(str::trim).unwrap_or("");
-    let to = field(&request.query, "to").map(str::trim).unwrap_or("");
+    let from = field(&request.form, "from").map(str::trim).unwrap_or("");
+    let to = field(&request.form, "to").map(str::trim).unwrap_or("");
     if from.is_empty() || to.is_empty() {
-        return Response::json(
+        return api_error(
             400,
-            &ApiErrorResponse {
-                error: "Indica las dos referencias (desde y hasta) para generar el resumen."
-                    .to_string(),
-                status: Some(400),
-            },
+            "Indica las dos referencias (desde y hasta) para generar el resumen.",
+            None,
         );
     }
     let built = match summary::build(&config.repo, git, from, to) {
         Ok(built) => built,
         Err(LupaError::InvalidRepo(_)) => {
-            return Response::json(
+            return api_error(
                 400,
-                &ApiErrorResponse {
-                    error:
-                        "No se pudo generar el resumen: alguna referencia no es válida o no existe."
-                            .to_string(),
-                    status: Some(400),
-                },
+                "No se pudo generar el resumen: alguna referencia no es válida o no existe.",
+                None,
             );
         }
         Err(error) => return api_error_response(&error),
@@ -386,23 +391,20 @@ fn api_explain_submit_response(
         Err(error) => return api_error_response(&error),
     };
     if field(&request.form, "consent") != Some("yes") {
-        return Response::json(
+        return api_error(
             400,
-            &ApiErrorResponse {
-                error:
-                    "Falta el consentimiento explícito: marca la casilla para enviar el dossier."
-                        .to_string(),
-                status: Some(400),
-            },
+            "Falta el consentimiento explícito: marca la casilla para enviar el dossier.",
+            None,
         );
     }
     let posted_token = field(&request.form, "token").unwrap_or("");
     let posted_fingerprint = field(&request.form, "fingerprint").unwrap_or("");
     if posted_token != preview.token || posted_fingerprint != preview.fingerprint {
-        return Response::json(409, &ApiErrorResponse {
-            error: "El repositorio o el dossier cambiaron desde la vista previa. Revisa el contenido actualizado y vuelve a confirmar.".to_string(),
-            status: Some(409),
-        });
+        return api_error(
+            409,
+            "El repositorio o el dossier cambiaron desde la vista previa. Revisa el contenido actualizado y vuelve a confirmar.",
+            None,
+        );
     }
 
     let consent = Consent::for_dossier(&preview.dossier);
@@ -433,11 +435,5 @@ fn api_explanation_error_response(error: &ExplanationError) -> Response {
         ExplanationError::MissingApiKey => (503, "Falta la API key de FreeLLMAPI"),
         ExplanationError::ServerMissing => (503, "Servidor de IA local no disponible"),
     };
-    Response::json(
-        status,
-        &ApiErrorResponse {
-            error: message.to_string(),
-            status: Some(status),
-        },
-    )
+    api_error(status, message, None)
 }

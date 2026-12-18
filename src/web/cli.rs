@@ -16,6 +16,8 @@ pub enum Command {
     Export { from: String, to: String },
     History,
     Tui,
+    Help(Option<String>),
+    Version,
 }
 
 impl Command {
@@ -26,12 +28,31 @@ impl Command {
             | Command::Doctor
             | Command::Commits
             | Command::History
-            | Command::Tui => None,
+            | Command::Tui
+            | Command::Help(_)
+            | Command::Version => None,
             Command::Compare { .. } => Some("compare"),
             Command::Diff { .. } => Some("diff"),
             Command::Checks { .. } => Some("checks"),
             Command::Review { .. } => Some("review"),
             Command::Export { .. } => Some("export"),
+        }
+    }
+
+    /// Nombre visible del subcomando, para mensajes y ayuda.
+    pub fn name(&self) -> Option<&'static str> {
+        match self {
+            Command::Radar => Some("radar"),
+            Command::Doctor => Some("doctor"),
+            Command::Commits => Some("commits"),
+            Command::Compare { .. } => Some("compare"),
+            Command::Diff { .. } => Some("diff"),
+            Command::Checks { .. } => Some("checks"),
+            Command::Review { .. } => Some("review"),
+            Command::Export { .. } => Some("export"),
+            Command::History => Some("history"),
+            Command::Tui => Some("tui"),
+            Command::Help(_) | Command::Version => None,
         }
     }
 
@@ -47,7 +68,9 @@ impl Command {
             | Command::Doctor
             | Command::Commits
             | Command::History
-            | Command::Tui) => other,
+            | Command::Tui
+            | Command::Help(_)
+            | Command::Version) => other,
         }
     }
 }
@@ -63,6 +86,120 @@ pub struct Args {
     pub yes: bool,
 }
 
+pub const GENERAL_HELP: &str = "lupa — radar local de un repositorio git
+
+Uso:
+  lupa [opciones]                    Panel interactivo por líneas
+  lupa --serve [--repo RUTA] [--port N] [--data-dir RUTA]
+                                     Servidor web local (SPA + API JSON)
+  lupa --explain [--yes] [--repo RUTA] [--data-dir RUTA]
+                                     Explicación con IA; --yes da consentimiento
+  lupa <subcomando> [opciones]
+
+Subcomandos:
+  radar    --repo RUTA [--data-dir RUTA]        Ficha del radar en texto
+  doctor   --repo RUTA                          Diagnóstico del entorno
+  commits  --repo RUTA                          Lista commits recientes
+  compare  --repo RUTA --from REF --to REF      Archivos cambiados entre refs
+  diff     --repo RUTA --from REF --to REF      Diff unificado
+  checks   --repo RUTA --from REF --to REF      Hallazgos deterministas
+  review   --repo RUTA --from REF --to REF [--yes]
+                                                Checks + revisión IA opcional
+  export   --repo RUTA --from REF --to REF [--data-dir RUTA]
+                                                Resumen Markdown para PR
+  history  --repo RUTA [--data-dir RUTA]        Actividad local registrada
+  tui      --repo RUTA [--data-dir RUTA]        Interfaz de terminal
+  help [SUBCMD]                                 Muestra esta ayuda o la de un subcomando
+  version                                       Muestra la versión
+
+Opciones:
+  --repo RUTA        Repositorio git a analizar (por defecto: .)
+  --data-dir RUTA    Directorio de caché y ledger fuera del repo
+  --port N           Puerto del servidor web (por defecto: {port})
+  --serve            Inicia el servidor web local
+  --explain          Explicación con IA vía FreeLLMAPI en 127.0.0.1:31415
+  --yes              Consentimiento explícito para --explain o review
+  -h, --help         Muestra la ayuda
+  -V, --version      Muestra la versión
+";
+
+fn subcommand_help(name: &str, port: u16) -> String {
+    let (summary, usage, extra) = match name {
+        "radar" => (
+            "Imprime la ficha del radar en texto usando la caché local.",
+            format!("lupa radar --repo RUTA [--data-dir RUTA]"),
+            "--repo RUTA        Repositorio a analizar\n  --data-dir RUTA    Directorio de caché y ledger",
+        ),
+        "doctor" => (
+            "Revisa git, FreeLLMAPI y el directorio de datos.",
+            format!("lupa doctor --repo RUTA"),
+            "--repo RUTA        Repositorio a analizar",
+        ),
+        "commits" => (
+            "Lista los commits recientes del repositorio.",
+            format!("lupa commits --repo RUTA"),
+            "--repo RUTA        Repositorio a analizar",
+        ),
+        "compare" => (
+            "Lista los archivos cambiados entre dos referencias.",
+            format!("lupa compare --repo RUTA --from REF --to REF"),
+            "--repo RUTA        Repositorio a analizar\n  --from REF         Referencia inicial (rama, SHA o HEAD~N)\n  --to REF           Referencia final (rama, SHA o HEAD~N)",
+        ),
+        "diff" => (
+            "Muestra el diff unificado entre dos referencias.",
+            format!("lupa diff --repo RUTA --from REF --to REF"),
+            "--repo RUTA        Repositorio a analizar\n  --from REF         Referencia inicial (rama, SHA o HEAD~N)\n  --to REF           Referencia final (rama, SHA o HEAD~N)",
+        ),
+        "checks" => (
+            "Ejecuta los checks deterministas sobre el diff.",
+            format!("lupa checks --repo RUTA --from REF --to REF"),
+            "--repo RUTA        Repositorio a analizar\n  --from REF         Referencia inicial (rama, SHA o HEAD~N)\n  --to REF           Referencia final (rama, SHA o HEAD~N)",
+        ),
+        "review" => (
+            "Combina los checks deterministas con una revisión IA opcional.\n  Sin --yes no se envía nada; --yes autoriza el envío del dossier redactado.",
+            format!("lupa review --repo RUTA --from REF --to REF [--yes]"),
+            "--repo RUTA        Repositorio a analizar\n  --from REF         Referencia inicial (rama, SHA o HEAD~N)\n  --to REF           Referencia final (rama, SHA o HEAD~N)\n  --yes              Consentimiento explícito para la revisión IA",
+        ),
+        "export" => (
+            "Genera un resumen Markdown determinista para una PR y registra la exportación.",
+            format!("lupa export --repo RUTA --from REF --to REF [--data-dir RUTA]"),
+            "--repo RUTA        Repositorio a analizar\n  --from REF         Referencia inicial (rama, SHA o HEAD~N)\n  --to REF           Referencia final (rama, SHA o HEAD~N)\n  --data-dir RUTA    Directorio de caché y ledger",
+        ),
+        "history" => (
+            "Lista la actividad local registrada, más reciente primero.",
+            format!("lupa history --repo RUTA [--data-dir RUTA]"),
+            "--repo RUTA        Repositorio usado para resolver el directorio de datos\n  --data-dir RUTA    Directorio de caché y ledger",
+        ),
+        "tui" => (
+            "Abre la interfaz de terminal.",
+            format!("lupa tui --repo RUTA [--data-dir RUTA]"),
+            "--repo RUTA        Repositorio a analizar\n  --data-dir RUTA    Directorio de caché y ledger",
+        ),
+        _ => (
+            "Comando desconocido.",
+            format!("lupa help [SUBCMD]"),
+            "-h, --help         Muestra la ayuda\n  -V, --version      Muestra la versión",
+        ),
+    };
+    let _ = port;
+    format!(
+        "lupa {name} — {summary}\n\nUso:\n  {usage}\n\nOpciones:\n  {extra}\n  -h, --help         Muestra esta ayuda\n"
+    )
+}
+
+/// Texto de ayuda general o de un subcomando concreto.
+pub fn help_text(topic: Option<&str>, port: u16) -> String {
+    match topic {
+        Some(name) => subcommand_help(name, port),
+        None => GENERAL_HELP.replace("{port}", &port.to_string()),
+    }
+}
+
+/// Línea de versión del binario.
+pub fn version_text() -> String {
+    format!("lupa {}", env!("CARGO_PKG_VERSION"))
+}
+
 /// Parseo manual: mantiene el panel por líneas y no añade dependencias.
 pub fn parse_args() -> Result<Args> {
     parse_args_from(env::args_os().skip(1))
@@ -71,6 +208,10 @@ pub fn parse_args() -> Result<Args> {
 fn invalid_argument() -> LupaError {
     LupaError::InvalidConfig("argumento no válido".to_string())
 }
+
+const KNOWN_SUBCOMMANDS: [&str; 10] = [
+    "radar", "doctor", "commits", "compare", "diff", "checks", "review", "export", "history", "tui",
+];
 
 pub fn parse_args_from<I, S>(args: I) -> Result<Args>
 where
@@ -90,6 +231,35 @@ where
     if let Some(first) = args.peek() {
         let first_str = first.as_ref().to_str().ok_or_else(invalid_argument)?;
         match first_str {
+            "help" => {
+                args.next();
+                let topic = match args.peek() {
+                    Some(next) => {
+                        let named = next.as_ref().to_str().ok_or_else(invalid_argument)?;
+                        if KNOWN_SUBCOMMANDS.contains(&named) {
+                            let owned = named.to_string();
+                            args.next();
+                            Some(owned)
+                        } else if named.starts_with('-') {
+                            None
+                        } else {
+                            return Err(LupaError::InvalidConfig(format!(
+                                "subcomando desconocido: {named}"
+                            )));
+                        }
+                    }
+                    None => None,
+                };
+                return Ok(Args {
+                    command: Some(Command::Help(topic)),
+                    repo,
+                    serve,
+                    port,
+                    data_dir,
+                    explain,
+                    yes,
+                });
+            }
             "radar" => {
                 command = Some(Command::Radar);
                 args.next();
@@ -155,6 +325,29 @@ where
     while let Some(arg) = args.next() {
         let arg = arg.as_ref().to_str().ok_or_else(invalid_argument)?;
         match arg {
+            "--help" | "-h" => {
+                let topic = command.as_ref().and_then(Command::name).map(str::to_string);
+                return Ok(Args {
+                    command: Some(Command::Help(topic)),
+                    repo,
+                    serve,
+                    port,
+                    data_dir,
+                    explain,
+                    yes,
+                });
+            }
+            "--version" | "-V" => {
+                return Ok(Args {
+                    command: Some(Command::Version),
+                    repo,
+                    serve,
+                    port,
+                    data_dir,
+                    explain,
+                    yes,
+                });
+            }
             "--repo" => {
                 let value = args
                     .next()
@@ -232,9 +425,20 @@ where
     );
     let bad_data_dir = data_dir.is_some() && !data_dir_allowed;
     if command.is_some() && (serve || bad_data_dir || ((explain || yes) && !review)) {
-        return Err(LupaError::InvalidConfig(
-            "subcomando no acepta esas banderas".to_string(),
-        ));
+        let mut flags = Vec::new();
+        if serve {
+            flags.push("--serve");
+        }
+        if bad_data_dir {
+            flags.push("--data-dir");
+        }
+        if (explain || yes) && !review {
+            flags.push("--explain/--yes");
+        }
+        return Err(LupaError::InvalidConfig(format!(
+            "el subcomando no acepta {}",
+            flags.join(", ")
+        )));
     }
 
     Ok(Args {
@@ -286,6 +490,32 @@ mod tests {
 
         assert!(args.explain);
         assert!(!args.yes);
+    }
+
+    #[test]
+    fn help_flags_and_help_subcommand_return_help_command() {
+        assert_eq!(
+            super::parse_args_from(["--help"]).unwrap().command,
+            Some(super::Command::Help(None))
+        );
+        assert_eq!(
+            super::parse_args_from(["review", "-h"]).unwrap().command,
+            Some(super::Command::Help(Some("review".to_string())))
+        );
+        assert_eq!(
+            super::parse_args_from(["help", "export"]).unwrap().command,
+            Some(super::Command::Help(Some("export".to_string())))
+        );
+    }
+
+    #[test]
+    fn version_flags_return_version_command() {
+        for flag in ["--version", "-V"] {
+            assert_eq!(
+                super::parse_args_from([flag]).unwrap().command,
+                Some(super::Command::Version)
+            );
+        }
     }
 
     #[cfg(windows)]

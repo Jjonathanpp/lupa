@@ -1,3 +1,5 @@
+use serde::de::{self, Deserialize, Deserializer, MapAccess, Visitor};
+use std::fmt;
 use std::str;
 
 pub const MAX_REQUEST_BYTES: usize = 8192;
@@ -19,6 +21,7 @@ pub enum RequestError {
     NotFound,
     TooLarge,
     PayloadTooLarge,
+    UnsupportedMediaType,
     Forbidden,
 }
 
@@ -123,12 +126,12 @@ pub fn parse_request(bytes: &[u8]) -> Result<Request, RequestError> {
             .trim()
             .to_ascii_lowercase();
 
-        // Allow JSON for API routes
+        // La API solo acepta JSON; el formulario legacy solo urlencoded.
         let is_api = path.starts_with("/api/");
-        if !is_api && media_type != "application/x-www-form-urlencoded" {
-            return Err(RequestError::Malformed);
-        }
         if is_api && media_type != "application/json" {
+            return Err(RequestError::UnsupportedMediaType);
+        }
+        if !is_api && media_type != "application/x-www-form-urlencoded" {
             return Err(RequestError::Malformed);
         }
 
@@ -145,8 +148,6 @@ pub fn parse_request(bytes: &[u8]) -> Result<Request, RequestError> {
         }
         let body_text = str::from_utf8(body).map_err(|_| RequestError::Malformed)?;
         if is_api {
-            // For JSON, parse as key-value pairs from the JSON object
-            // Simple parsing for our use case
             form = parse_json_pairs(body_text)?;
         } else {
             form = parse_pairs(body_text)?;
@@ -212,62 +213,94 @@ pub fn parse_pairs(raw: &str) -> Result<Vec<(String, String)>, RequestError> {
     Ok(pairs)
 }
 
-/// Parsea un objeto JSON simple como pares clave-valor para formularios API.
-/// Solo soporta valores string, number, boolean (como string).
+/// Parsea un objeto JSON plano como pares clave-valor para la API.
+/// Acepta solo valores escalares (string, number o boolean) y rechaza
+/// claves duplicadas, objetos anidados, arrays y null.
 fn parse_json_pairs(raw: &str) -> Result<Vec<(String, String)>, RequestError> {
-    let raw = raw.trim();
-    if !raw.starts_with('{') || !raw.ends_with('}') {
-        return Err(RequestError::Malformed);
-    }
-    let inner = &raw[1..raw.len() - 1];
-    let mut pairs = Vec::new();
-    let mut key = String::new();
-    let mut value = String::new();
-    let mut in_key = true;
-    let mut in_string = false;
-    let mut escape = false;
+    serde_json::from_str::<JsonPairs>(raw)
+        .map(|pairs| pairs.0)
+        .map_err(|_| RequestError::Malformed)
+}
 
-    for ch in inner.chars() {
-        match ch {
-            '"' if !escape => {
-                in_string = !in_string;
+struct JsonPairs(Vec<(String, String)>);
+
+struct JsonScalar(String);
+
+impl<'de> Deserialize<'de> for JsonScalar {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        struct ScalarVisitor;
+
+        impl Visitor<'_> for ScalarVisitor {
+            type Value = JsonScalar;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("un valor escalar JSON (string, número o boolean)")
             }
-            ':' if !in_string && in_key => {
-                in_key = false;
+
+            fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                Ok(JsonScalar(value.to_string()))
             }
-            ',' if !in_string => {
-                let k = key.trim().trim_matches('"');
-                let v = value.trim().trim_matches('"');
-                pairs.push((k.to_string(), v.to_string()));
-                key.clear();
-                value.clear();
-                in_key = true;
+
+            fn visit_string<E: de::Error>(self, value: String) -> Result<Self::Value, E> {
+                Ok(JsonScalar(value))
             }
-            '\\' if in_string => {
-                escape = true;
-                if in_key {
-                    key.push(ch);
-                } else {
-                    value.push(ch);
-                }
+
+            fn visit_bool<E: de::Error>(self, value: bool) -> Result<Self::Value, E> {
+                Ok(JsonScalar(value.to_string()))
             }
-            _ => {
-                escape = false;
-                if in_key {
-                    key.push(ch);
-                } else {
-                    value.push(ch);
-                }
+
+            fn visit_i64<E: de::Error>(self, value: i64) -> Result<Self::Value, E> {
+                Ok(JsonScalar(value.to_string()))
+            }
+
+            fn visit_u64<E: de::Error>(self, value: u64) -> Result<Self::Value, E> {
+                Ok(JsonScalar(value.to_string()))
+            }
+
+            fn visit_f64<E: de::Error>(self, value: f64) -> Result<Self::Value, E> {
+                Ok(JsonScalar(value.to_string()))
             }
         }
+
+        deserializer.deserialize_any(ScalarVisitor)
     }
-    // Last pair
-    if !key.is_empty() || !value.is_empty() {
-        let k = key.trim().trim_matches('"');
-        let v = value.trim().trim_matches('"');
-        pairs.push((k.to_string(), v.to_string()));
+}
+
+impl<'de> Deserialize<'de> for JsonPairs {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        struct PairsVisitor;
+
+        impl<'de> Visitor<'de> for PairsVisitor {
+            type Value = JsonPairs;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("un objeto JSON de campos escalares")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: MapAccess<'de>,
+            {
+                let mut pairs: Vec<(String, String)> = Vec::new();
+                while let Some(key) = map.next_key::<String>()? {
+                    if pairs.iter().any(|(existing, _)| existing == &key) {
+                        return Err(de::Error::custom("clave duplicada"));
+                    }
+                    let value = map.next_value::<JsonScalar>()?;
+                    pairs.push((key, value.0));
+                }
+                Ok(JsonPairs(pairs))
+            }
+        }
+
+        deserializer.deserialize_map(PairsVisitor)
     }
-    Ok(pairs)
 }
 
 fn decode_component(raw: &str) -> Option<String> {
@@ -371,11 +404,16 @@ impl Response {
     }
 
     pub fn serialize(&self) -> Vec<u8> {
+        let content_type = if self.content_type.to_ascii_lowercase().contains("charset=") {
+            self.content_type.to_string()
+        } else {
+            format!("{}; charset=utf-8", self.content_type)
+        };
         let head = format!(
-            "HTTP/1.1 {} {}\r\nContent-Type: {}; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; connect-src 'self'; font-src 'self' https://fonts.gstatic.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\r\n{}\r\n",
+            "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\r\n{}\r\n",
             self.status,
             self.reason,
-            self.content_type,
+            content_type,
             self.body.len(),
             self.extra_header
         );
@@ -402,6 +440,11 @@ pub fn request_error_response(error: RequestError) -> Response {
         RequestError::PayloadTooLarge => {
             Response::text(413, "Payload Too Large", "payload too large\n")
         }
+        RequestError::UnsupportedMediaType => Response::text(
+            415,
+            "Unsupported Media Type",
+            "unsupported media type\n",
+        ),
         RequestError::Forbidden => Response::text(403, "Forbidden", "forbidden\n"),
     }
 }

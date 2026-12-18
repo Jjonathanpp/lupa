@@ -24,3 +24,30 @@ fn invalid_ref_errors_do_not_echo_the_reference() {
     assert!(!message.contains('\n'), "error con multi-linea: {message}");
     assert!(!message.contains("bad"), "error filtra valor: {message}");
 }
+
+#[test]
+fn missing_ref_error_suggests_how_to_locate_it_without_echoing_value() {
+    let repo = TempRepo::new();
+    init_git(&repo.path);
+    repo.write("README.md", "demo\n");
+    support::commit_all(&repo.path, "first");
+    let provider = lupa::git::GitProvider::new(&repo.path).unwrap();
+
+    let from = provider
+        .compare_refs("no-existe", "HEAD")
+        .expect_err("ref inexistente")
+        .to_string();
+    assert!(from.contains("ref invalida"), "{from}");
+    assert!(from.contains("--from"), "{from}");
+    assert!(from.contains("git branch -a"), "{from}");
+    assert!(from.contains("HEAD~"), "{from}");
+    assert!(!from.contains("no-existe"), "no debe ecoar la ref: {from}");
+
+    let to = provider
+        .compare_refs("HEAD", "tampoco-existe")
+        .expect_err("ref inexistente")
+        .to_string();
+    assert!(to.contains("--to"), "{to}");
+    assert!(!to.contains("tampoco-existe"), "no debe ecoar la ref: {to}");
+}
+

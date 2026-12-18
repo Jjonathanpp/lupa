@@ -21,7 +21,16 @@ impl Drop for RunningServer {
 /// Arranca el servidor web real en un puerto libre y espera la línea de
 /// "listening on" drenando stdout en un hilo para no bloquear la tubería.
 pub fn start_server(repo: &Path, data_dir: &Path) -> RunningServer {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_lupa"))
+    start_server_in(repo, data_dir, None)
+}
+
+/// Variante que fija el directorio de trabajo del proceso servidor.
+pub fn start_server_in(repo: &Path, data_dir: &Path, cwd: Option<&Path>) -> RunningServer {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_lupa"));
+    if let Some(dir) = cwd {
+        command.current_dir(dir);
+    }
+    let mut child = command
         .args([
             "--repo",
             repo.to_str().unwrap(),

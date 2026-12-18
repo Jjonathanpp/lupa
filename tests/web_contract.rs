@@ -461,14 +461,10 @@ fn spa_has_no_unknown_remote_urls_or_inline_fetch() {
     let data = TempRepo::new();
     let server = start_server(&repo.path, &data.path);
     let page = body(&get(server.port, "/")).to_string();
-    // Allow known Google Fonts preconnect/stylesheet, but no other remote URLs
-    // Check no unknown https:// URLs (other than fonts.googleapis.com and fonts.gstatic.com)
-    let https_count = page.matches("https://").count();
-    let fonts_count =
-        page.matches("fonts.googleapis.com").count() + page.matches("fonts.gstatic.com").count();
-    assert_eq!(
-        https_count, fonts_count,
-        "html contiene URLs https:// desconocidas: {page}"
+    // Las fuentes se sirven localmente: la página no debe apuntar a terceros.
+    assert!(
+        !page.contains("https://") && !page.contains("fonts.googleapis.com"),
+        "html contiene URLs remotas: {page}"
     );
 
     // No inline fetch, @import, or http://
@@ -497,6 +493,33 @@ fn unknown_host_returns_403_without_radar_html() {
 }
 
 #[test]
+fn static_assets_are_embedded_and_served_from_another_cwd() {
+    let _guard = env_lock();
+    let _git = EnvGuard::remove("LUPA_GIT_BIN");
+    let repo = seed_repo();
+    let data = TempRepo::new();
+    let cwd = TempRepo::new();
+    let server = support::web::start_server_in(&repo.path, &data.path, Some(&cwd.path));
+    let response = get(server.port, "/");
+    assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
+    let page = body(&response).to_string();
+    assert!(page.contains("<div id=\"root\"></div>"), "{page}");
+    let href = page
+        .split("src=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .expect("script src");
+    let asset = get(server.port, href);
+    assert!(asset.starts_with("HTTP/1.1 200 OK\r\n"), "{asset}");
+    assert!(asset.contains("Content-Type: application/javascript; charset=utf-8\r\n"), "{asset}");
+    assert!(!asset.contains("; charset=utf-8; charset=utf-8"), "{asset}");
+    let spa_route = get(server.port, "/resumen");
+    assert!(spa_route.starts_with("HTTP/1.1 200 OK\r\n"), "{spa_route}");
+    assert!(body(&spa_route).contains("<div id=\"root\"></div>"));
+    assert!(!cwd.path.join("src").exists(), "no debe depender del cwd");
+}
+
+#[test]
 fn spa_response_has_defense_in_depth_headers() {
     let _guard = env_lock();
     let _git = EnvGuard::remove("LUPA_GIT_BIN");
@@ -507,7 +530,7 @@ fn spa_response_has_defense_in_depth_headers() {
     for header in [
         "X-Content-Type-Options: nosniff\r\n",
         "X-Frame-Options: DENY\r\n",
-        "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; connect-src 'self'; font-src 'self' https://fonts.gstatic.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\r\n",
+        "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\r\n",
     ] {
         assert!(response.contains(header), "falta {header}: {response}");
     }

@@ -12,7 +12,7 @@ use lupa::review::{
 };
 use lupa::summary;
 use lupa::tui::run_tui;
-use lupa::web::cli::{parse_args, Command};
+use lupa::web::cli::{help_text, parse_args, version_text, Command};
 use lupa::web::config::{platform_data_dir, resolve_data_dir, WebConfig};
 use lupa::web::server::serve;
 use std::env;
@@ -300,6 +300,14 @@ fn main() -> ExitCode {
         Err(error) => return fail(&error),
     };
     match args.command {
+        Some(Command::Version) => {
+            println!("{}", version_text());
+            return ExitCode::SUCCESS;
+        }
+        Some(Command::Help(topic)) => {
+            print!("{}", help_text(topic.as_deref(), args.port));
+            return ExitCode::SUCCESS;
+        }
         Some(Command::Radar) => return run_radar(args.repo, args.data_dir),
         Some(Command::Doctor) => return run_doctor_cli(args.repo),
         Some(Command::Commits) => return run_commits(args.repo),

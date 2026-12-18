@@ -158,27 +158,41 @@ impl GitProvider {
     }
 
     pub fn validate_ref(&self, reference: &str) -> Result<()> {
+        self.validate_ref_for(reference, None)
+    }
+
+    /// Valida una ref y, si se conoce el parámetro (--from/--to), lo nombra en
+    /// el error. Nunca repite el valor recibido.
+    fn validate_ref_for(&self, reference: &str, label: Option<&str>) -> Result<()> {
+        let subject = match label {
+            Some(label) => format!("ref invalida para --{label}"),
+            None => "ref invalida".to_string(),
+        };
         let allowed = reference.starts_with(|c: char| c.is_ascii_alphanumeric())
             && reference.chars().all(|c| {
                 c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '/' | '^' | '~' | '-')
             });
         if !allowed {
-            return Err(LupaError::InvalidRepo(
-                "ref invalida: formato no permitido".to_string(),
-            ));
+            return Err(LupaError::InvalidRepo(format!(
+                "{subject}: formato no permitido"
+            )));
         }
         // Acepta HEAD/ramas/SHAs válidos; rechaza lo que no resuelve a commit.
         // El formato ya fue validado para evitar opciones/inyectables.
         let target = format!("{reference}^{{commit}}");
         self.run(&["rev-parse", "--verify", "--quiet", &target])
-            .map_err(|_| LupaError::InvalidRepo("ref invalida: git la rechazo".to_string()))?;
+            .map_err(|_| {
+                LupaError::InvalidRepo(format!(
+                    "{subject}: git la rechazo; revisa el nombre con git branch -a o usa HEAD~N"
+                ))
+            })?;
         Ok(())
     }
 
     /// Compara dos refs validadas y lista archivos cambiados (por ruta).
     pub fn compare_refs(&self, from: &str, to: &str) -> Result<Vec<String>> {
-        self.validate_ref(from)?;
-        self.validate_ref(to)?;
+        self.validate_ref_for(from, Some("from"))?;
+        self.validate_ref_for(to, Some("to"))?;
         let range = format!("{from}..{to}");
         let out = self.run_bytes(&["diff", "--name-only", &range])?;
         let text = String::from_utf8(out)?;
@@ -197,8 +211,8 @@ impl GitProvider {
 
     /// Diff unificado estable entre refs validadas, con números de línea.
     pub fn diff_unified(&self, from: &str, to: &str) -> Result<UnifiedDiff> {
-        self.validate_ref(from)?;
-        self.validate_ref(to)?;
+        self.validate_ref_for(from, Some("from"))?;
+        self.validate_ref_for(to, Some("to"))?;
         let range = format!("{from}..{to}");
         let out = self.run_bytes(&["diff", "--unified=3", "--no-color", &range])?;
         let text = String::from_utf8(out)?;
@@ -217,8 +231,8 @@ impl GitProvider {
     /// Lista solo los commits del rango `from..to`, en orden cronológico
     /// inverso. Valida las dos refs antes de ejecutar git.
     pub fn commits_between(&self, from: &str, to: &str) -> Result<Vec<CommitInfo>> {
-        self.validate_ref(from)?;
-        self.validate_ref(to)?;
+        self.validate_ref_for(from, Some("from"))?;
+        self.validate_ref_for(to, Some("to"))?;
         let arg = commit_format_arg();
         let range = format!("{from}..{to}");
         let out = self.run_bytes(&["log", "--date=iso-strict", &arg, &range])?;

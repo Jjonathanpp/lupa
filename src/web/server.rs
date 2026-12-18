@@ -1,17 +1,19 @@
 use crate::errors::{LupaError, Result};
 use crate::git::GitProvider;
-use crate::web::api::api_respond;
-use crate::web::app::respond;
+use crate::web::api::{api_request_error_response, api_respond};
 use crate::web::config::WebConfig;
 use crate::web::http::{
-    header_end, host_is_allowed, parse_request, request_error_response, RequestError,
-    MAX_BODY_BYTES, MAX_REQUEST_BYTES,
+    header_end, host_is_allowed, parse_request, request_error_response, Request, RequestError,
+    Response, MAX_BODY_BYTES, MAX_REQUEST_BYTES,
 };
-use std::fs;
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::path::Path;
 use std::time::{Duration, Instant};
+
+mod assets {
+    include!(concat!(env!("OUT_DIR"), "/static_assets.rs"));
+}
 
 /// Escucha solo en loopback. El error de puerto se reporta antes de aceptar
 /// conexiones y nunca se imprimen datos del repo.
@@ -46,16 +48,17 @@ fn handle_client(
     let bytes = read_request(stream)?;
     let response = match parse_request(&bytes) {
         Ok(request) if host_is_allowed(&bytes, port) => {
-            // API routes take precedence
             if request.path.starts_with("/api/") {
                 api_respond(&request, config, git)
             } else {
-                // Serve static files or SPA fallback
-                serve_static_or_spa(&request, config)
+                serve_static_or_spa(&request)
             }
         }
         Ok(_) => request_error_response(RequestError::Forbidden),
-        Err(error) => request_error_response(error),
+        Err(error) => request_path(&bytes)
+            .as_deref()
+            .and_then(|path| api_request_error_response(error, path))
+            .unwrap_or_else(|| request_error_response(error)),
     };
     stream.write_all(&response.serialize())?;
     stream.flush()?;
@@ -63,50 +66,37 @@ fn handle_client(
     Ok(())
 }
 
-fn serve_static_or_spa(
-    request: &crate::web::http::Request,
-    config: &WebConfig,
-) -> crate::web::http::Response {
-    use crate::web::http::Response;
+/// Extrae la ruta de la línea de petición aunque el resto sea inválido.
+fn request_path(bytes: &[u8]) -> Option<String> {
+    let line = bytes.split(|byte| *byte == b'\n').next()?;
+    let line = std::str::from_utf8(line).ok()?.trim_end_matches('\r');
+    let target = line.split_whitespace().nth(1)?;
+    let path = target.split('?').next().unwrap_or(target);
+    Some(path.to_string())
+}
 
-    // Try to serve static file from the built React app
-    let static_dir = Path::new("src/web/static");
-    let path = if request.path == "/" {
-        "index.html"
-    } else {
-        request.path.trim_start_matches('/')
-    };
+fn embedded_asset(relative: &str) -> Option<(&'static str, &'static [u8])> {
+    assets::STATIC_FILES
+        .iter()
+        .find(|(name, _)| *name == relative)
+        .map(|(name, bytes)| (mime_type_from_path(Path::new(name)), *bytes))
+}
 
-    let file_path = static_dir.join(path);
-
-    // Security: prevent directory traversal
-    let canonical_static = static_dir
-        .canonicalize()
-        .unwrap_or_else(|_| static_dir.to_path_buf());
-    let canonical_file = file_path
-        .canonicalize()
-        .unwrap_or_else(|_| file_path.clone());
-
-    if canonical_file.starts_with(&canonical_static) && file_path.is_file() {
-        // Determine content type
-        let content_type = mime_type_from_path(&file_path);
-        let content = fs::read(&file_path).unwrap_or_default();
-        return Response::raw(200, content_type, content);
+/// Sirve la SPA compilada y embebida en el binario. Las rutas de cliente
+/// reciben index.html; cualquier otro activo debe existir en la tabla.
+fn serve_static_or_spa(request: &Request) -> Response {
+    const SPA_ROUTES: [&str; 4] = ["/", "/historial", "/resumen", "/explicar"];
+    if SPA_ROUTES.contains(&request.path.as_str()) {
+        return match embedded_asset("index.html") {
+            Some((content_type, bytes)) => Response::raw(200, content_type, bytes.to_vec()),
+            None => Response::text(404, "Not Found", "not found\n"),
+        };
     }
-
-    // SPA fallback: serve index.html for client-side routing
-    let index_path = static_dir.join("index.html");
-    if index_path.is_file() {
-        let content = fs::read(&index_path).unwrap_or_default();
-        return Response::html(String::from_utf8_lossy(&content).to_string());
+    let relative = request.path.trim_start_matches('/');
+    match embedded_asset(relative) {
+        Some((content_type, bytes)) => Response::raw(200, content_type, bytes.to_vec()),
+        None => Response::text(404, "Not Found", "not found\n"),
     }
-
-    // Fallback to legacy HTML rendering if static files not built
-    respond(
-        request,
-        config,
-        &crate::git::GitProvider::new(&config.repo).unwrap(),
-    )
 }
 
 fn mime_type_from_path(path: &Path) -> &'static str {
