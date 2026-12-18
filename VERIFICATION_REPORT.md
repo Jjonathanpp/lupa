@@ -11,7 +11,7 @@ Local verification of the work merged to `main` via PRs #1 (layered architecture
 | Format | `cargo fmt --all -- --check` | PASS (exit 0) |
 | Lint (Rust) | `cargo clippy --all-targets -- -D warnings` | PASS (exit 0) |
 | Tests (Rust) | `cargo test --all-targets` | PASS (exit 0): **252 passed, 0 failed** across 47 test blocks (61 library tests) |
-| Coverage | `cargo llvm-cov --all-targets --summary-only --fail-under-lines 80` | PASS: **87.46 % lines** (6317 lines, 792 missed), 89.40 % functions (613, 65 missed), 86.43 % regions; 80 % gate satisfied |
+| Coverage | `cargo llvm-cov --all-targets --summary-only --fail-under-lines 80` | PASS: **87.46 % lines** (6316 lines, 792 missed), 89.40 % functions (613, 65 missed), 86.43 % regions; 80 % gate satisfied |
 | Dependency audit | `cargo audit` | PASS (exit 0): **0 warnings, 0 vulnerabilities** |
 | Frontend lint | `npm run lint` | PASS (exit 0) |
 | Frontend typecheck | `npm run typecheck` | PASS (exit 0) |
@@ -55,7 +55,7 @@ Local verification of the work merged to `main` via PRs #1 (layered architecture
 - **PR #2** (Node 24 actions, verification report) merged as `9112c12` (commit `4f72bf9`).
   - PR CI: [run 50366530535](https://github.com/Jjonathanpp/lupa/actions/runs/50366530535) — success (Backend 3m50s, Frontend 17s).
   - Push to `main`: [run 50367308254](https://github.com/Jjonathanpp/lupa/actions/runs/50367308254) — success.
-- **PR #3** (ratatui 0.30.2 / crossterm 0.29): see the PR and the `main` run linked there; local fmt, clippy, tests, coverage and audit are green before opening it.
+- **PR #3** (ratatui 0.30.2 / crossterm 0.29): PR CI [run 50368224870](https://github.com/Jjonathanpp/lupa/actions/runs/50368224870) — success (Backend 4m17s, Frontend 25s); local fmt, clippy, tests, coverage and audit also green.
 
 ## Not performed / open items
 
