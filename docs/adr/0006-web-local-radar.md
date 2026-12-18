@@ -63,9 +63,9 @@ secundario (`--card2:#111830`). La página sigue sin scripts, sin `@import` y si
 URLs remotas; los riesgos largos se pliegan con `<details>` (sin JS). Contrato
 en `tests/web_view_contract.rs`.
 
-## Nota 2026-12-15 — web multipágina sin JS y CLI de ledger/export
+## Nota 2026-12-15 — web multipágina sin JS y CLI de ledger/export (histórico; superada el 2026-12-18)
 
-Se amplía la web local sin salir del contrato loopback y sin JavaScript:
+Se amplió la web local sin salir del contrato loopback y sin JavaScript (las rutas `src/web/*.rs` citadas aquí son históricas; ver la nota 2026-12-18):
 
 - Rutas: `GET /` (Radar), `GET /historial`, `GET /resumen?from=<ref>&to=<ref>`, `GET /explicar` (vista previa) y `POST /explicar` (envío con consentimiento). El despacho vive en `src/web/app.rs`; las páginas comparten `src/web/layout.rs` y `src/web/pages.rs`.
 - CSP actualizada: `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`. Siguen prohibidos `<script>`, `http://`, `https://`, `@import` y `fetch(`; las páginas son autocontenidas.
@@ -77,3 +77,17 @@ Se amplía la web local sin salir del contrato loopback y sin JavaScript:
 - Contratos nuevos: `tests/web_pages_contract.rs` (7 tests) y `tests/cli_export_history_contract.rs` (4 tests); se actualizó la aserción CSP de `tests/web_contract.rs`. El servidor y los tests existentes siguen pasando.
 - Verificación 2026-12-15: `cargo test --all-targets` → exit 0, 239 passed / 0 failed en 47 bloques; `tests/web_pages_contract.rs` 7/7, `tests/cli_export_history_contract.rs` 4/4, `tests/web_contract.rs` 26/26 y `tests/web_view_contract.rs` 6/6; `cargo fmt --all -- --check` y `cargo clippy --all-targets -- -D warnings` → exit 0.
 - Límites vigentes: sin TUI ratatui, sin cobertura numérica ni `cargo audit` (herramientas no instaladas), sin PR. Los cambios de esta sesión quedan en el árbol de trabajo sin commit.
+
+## Nota 2026-12-18 — SPA React/Vite, API JSON y arquitectura por capas
+
+La decisión vigente reemplaza las vistas multipágina sin JS por una SPA React + TypeScript + Vite, manteniendo el contrato loopback y las garantías de seguridad:
+
+- Backend por capas: `src/domain` (modelos puros y errores), `src/application` (casos de uso), `src/infrastructure` (adaptadores git, facts, caché, ledger, llm, redacción) y `src/interfaces` (`cli`, `panel`, `tui`, `web`). `src/lib.rs` declara las cuatro capas y conserva re-exports de compatibilidad.
+- `src/interfaces/web/` contiene `api.rs` (API JSON), `server.rs` (listen loopback, Host allowlist, estáticos y fallback SPA), `http.rs` (parseo y límites), `html.rs`, `layout.rs`, `escape.rs`, `status.rs` y `config.rs`. Se eliminaron `app.rs` y `pages.rs` de la etapa multipágina.
+- Frontend por features en `frontend/src/{app,shared,features/{radar,history,summary,explain}}`; enrutado con History API sin router externo; fuentes IBM Plex Sans y JetBrains Mono empaquetadas localmente (sin Google Fonts). La SPA se compila a `src/interfaces/web/static/` y `build.rs` la embebe en el binario.
+- API: `GET /api/health`, `GET /api/radar`, `GET /api/history`, `GET /api/explain` (vista previa), `POST /api/explain` (consentimiento + token/huella; 409 si el repo cambió) y `POST /api/summary`. Los errores de API son JSON fijos y los 405 incluyen `Allow`.
+- CSP de la SPA: solo recursos locales (`default-src 'self'`, scripts/estilos/fuentes propios, sin fuentes ni llamadas remotas); las páginas del frontend no llaman a FreeLLMAPI directo, solo a `/api/*`.
+- TUI ratatui implementada en `src/interfaces/tui/` con menú [1]..[9], [h], [s], [q], refresco, edición de refs, vista previa de explicación y consentimiento. Se añadieron tests de caracterización con `TestBackend` y tests in-process del servidor para cubrir la API sin depender de matar el proceso hijo.
+- CI: `.github/workflows/ci.yml` con backend Rust en `windows-latest` (fmt, clippy, tests, cobertura >= 80 % con `cargo llvm-cov`, `cargo audit`) y frontend en `ubuntu-latest` (npm ci, lint, typecheck, tests, build, npm audit).
+- Verificación 2026-12-18: ver `VERIFICATION_REPORT.md` y `docs/tdd-evidence.md` (cobertura total de líneas 87,46 %; funciones 89,40 %; `cargo audit` exit 0 con 3 avisos permitidos en dependencias transitivas de `ratatui 0.28`: `paste` sin mantenimiento y dos avisos `unsound` de `lru 0.12.5`, sin vulnerabilidades).
+- Límites vigentes: los avisos de auditoría anteriores siguen abiertos en dependencias transitivas; el umbral de cobertura se cumple sobre `--all-targets` y los archivos de test dentro de `src` cuentan para el total; la ventana TOCTOU local sigue aceptada. El PR y el merge a `main` se registran en GitHub.

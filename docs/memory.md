@@ -5,7 +5,18 @@ Este archivo existe para que una futura sesion pueda retomar sin repetir el cont
 ## Que es
 
 Herramienta local en Rust para entender repos desconocidos (Radar) y revisar cambios (Lupa).
-IA vía FreeLLMAPI en loopback (`127.0.0.1:31415`), modo estricto con citas, con web local multipágina sin JS (ADR 0006) y panel de terminal; sin auto-fix.
+IA opcional vía FreeLLMAPI en loopback (`127.0.0.1:31415`), modo estricto con citas, con web local SPA React + Vite embebida en el binario (API JSON en loopback, ADR 0006), TUI ratatui y panel de terminal; sin auto-fix.
+
+## Estado al 2026-12-18
+
+- Rama de trabajo `chore/web-embed-ci-hardening`; el árbol incluye el refactor por capas (`a844e6d`) y el frontend por features (`a712486`), más los cambios de SPA embebida, TUI, tests de cobertura, CI y documentación. `main`/`origin/main` siguen en `870758a` hasta el merge del PR.
+- Backend por capas: `src/domain` (modelos puros y errores), `src/application` (casos de uso), `src/infrastructure` (git, facts, evidence, fingerprint, redaction, cache_guard, explanation_cache, ledger, llm, repo), `src/interfaces` (`cli`, `panel`, `tui`, `web`). `src/lib.rs` declara las capas y mantiene re-exports de compatibilidad.
+- Web: SPA React 18 + TypeScript + Vite 8 compilada a `src/interfaces/web/static` y embebida por `build.rs`; el frontend vive en `frontend/src/{app,shared,features/{radar,history,summary,explain}}` con Vitest + Testing Library (5 archivos, 13 tests). API JSON: `GET /api/health`, `GET /api/radar`, `GET /api/history`, `GET /api/explain` (vista previa), `POST /api/explain` (consentimiento + token/huella; 409 si el repo cambió) y `POST /api/summary`. CSP estricta de la SPA, solo recursos locales; Host allowlist y bind en `127.0.0.1`.
+- TUI ratatui implementada (`lupa tui --repo RUTA [--data-dir RUTA]`): menú [1]..[9], [h] ayuda, [s] ajustes, [q]/Esc/Ctrl+q salir, refrescos y edición de refs; vista previa de explicación y consentimiento. Se añadieron tests de caracterización con `TestBackend` y tests in-process de la API en `server.rs`.
+- CLI: `radar`, `doctor`, `commits`, `compare`, `diff`, `checks`, `review`, `export`, `history`, `tui`; ayuda por subcomando con `lupa help <subcomando>`. Se eliminó la dependencia `clap` no usada.
+- Documentación: `README.md` reescrito (badges, arquitectura, API, demo, CI, problemas comunes); ADR 0006 actualizado con la decisión SPA/API; `docs/backlog.md`, `docs/tdd-evidence.md` y `VERIFICATION_REPORT.md` actualizados.
+- Verificación 2026-12-18: `cargo fmt --all -- --check` OK; `cargo clippy --all-targets -- -D warnings` OK; `cargo test --all-targets` OK (todos los bloques en verde, 0 fallos); cobertura `cargo llvm-cov --all-targets --summary-only` = 87,46 % líneas, 89,40 % funciones, 86,43 % regiones; `cargo audit` exit 0 con 3 avisos permitidos (sin vulnerabilidades); frontend lint/typecheck/test/build/audit OK. CI: `.github/workflows/ci.yml` (backend en `windows-latest`, frontend en `ubuntu-latest`). PR y merge a `main` en curso.
+- Límites: 3 avisos de `cargo audit` en dependencias transitivas de `ratatui 0.28` (`paste` unmaintained; `lru 0.12.5` con dos avisos `unsound`); la ventana TOCTOU local sigue aceptada; el umbral de cobertura se mide con `--all-targets` (incluye tests en `src/`); la IA sigue siendo opcional y solo vía FreeLLMAPI loopback con consentimiento explícito.
 
 ## Estado al 2026-12-15
 

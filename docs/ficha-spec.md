@@ -218,13 +218,15 @@ Comportamiento de las opciones (S-023, conectado tras los hitos 2 y 3):
 lupa [--repo <path>] [--serve [--port <0-65535>] [--data-dir <path>]]
 ```
 
-Estado real en `src/main.rs`: se despachan `--serve`, `--explain` y los subcomandos `radar`, `doctor`, `commits`, `compare`, `diff`, `checks` y `review`. Sin `--serve`, se abre el panel interactivo por líneas del apartado 10.
+Estado real en `src/main.rs`: se despachan `--serve`, `--explain` y los subcomandos `radar`, `doctor`, `commits`, `compare`, `diff`, `checks`, `review`, `export`, `history` y `tui`. Sin `--serve`, se abre el panel interactivo por líneas del apartado 10 o la TUI con `lupa tui`.
+
+> Nota 2026-12-18: la web vigente es una SPA React + Vite embebida que consume la API JSON `/api/*` (ver `README.md` y ADR 0006). Los detalles multipágina de este apartado son el contrato histórico que precedió a la SPA.
 
 - `--repo`: por defecto `.`. Debe ser un repo git válido; se valida antes de abrir el puerto.
 - `--serve`: sirve la ficha del Radar por HTTP solo en `127.0.0.1`; sin IA.
-- `--port`: por defecto `7878` (`DEFAULT_PORT` en `src/web/config.rs`); `0` deja que el sistema elija y se imprime `listening on 127.0.0.1:<puerto>` en stdout con `writeln!` y `flush`.
+- `--port`: por defecto `7878` (`DEFAULT_PORT` en `src/interfaces/web/config.rs`); `0` deja que el sistema elija y se imprime `listening on 127.0.0.1:<puerto>` en stdout con `writeln!` y `flush`.
 - `--data-dir`: `LUPA_DATA_DIR`, o `LOCALAPPDATA/lupa` en Windows, o `XDG_DATA_HOME/lupa`, o `HOME/.local/share/lupa`. Si no hay ninguno o queda dentro del repo, error de configuración (código `4`) antes de crear nada.
-- Cualquier argumento no reconocido: error de configuración con código `4` y una línea en stderr (`src/web/cli.rs`). El parseo usa `env::args_os()` y `parse_args_from`; un argumento no UTF-8 devuelve el mensaje fijo `argumento no válido` (código `4`) en vez de panic.
+- Cualquier argumento no reconocido: error de configuración con código `4` y una línea en stderr (`src/interfaces/cli.rs`). El parseo usa `env::args_os()` y `parse_args_from`; un argumento no UTF-8 devuelve el mensaje fijo `argumento no válido` (código `4`) en vez de panic.
 
 ### Contrato HTTP del modo `--serve`
 
@@ -284,7 +286,7 @@ Diferidas: `ratatui` (hito 3), cliente HTTP (hito 2).
 «Menos de 10 segundos» se mide con:
 
 ```powershell
-Measure-Command { lupa --repo C:/Users/jonat/Documents/rust/lupa-demo radar }
+Measure-Command { lupa --repo <ruta-de-un-repo-demo> radar }
 ```
 
 Es un objetivo de experiencia, **no** un assertion automatizado. No entra en los tests.
